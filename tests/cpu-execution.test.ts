@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DmgCpu } from "../src/cpu/cpu";
-import type { MemoryBus } from "../src/memory/memory-bus";\nimport { DmgInterruptFlags, InterruptSource } from "../src/memory/interrupt-flags";\nimport { DmgInterruptEnable } from "../src/memory/interrupt-enable";
+import type { MemoryBus } from "../src/memory/memory-bus";
+import { DmgInterruptFlags, InterruptSource } from "../src/memory/interrupt-flags";
+import { DmgInterruptEnable } from "../src/memory/interrupt-enable";
 
 function setup(program: number[]) {
   const memory = new Uint8Array(0x10000);
