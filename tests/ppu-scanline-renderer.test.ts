@@ -208,6 +208,45 @@ describe("DmgPpuScanlineRenderer", () => {
     expect(renderer.framebuffer[160 * 8]).toBe(2);
   });
 
+  it("streams both halves of an 8x16 sprite from the even base tile", () => {
+    const { registers, vram, oam, renderer } = setup();
+    vram.write8(0x8020, 0xff);
+    vram.write8(0x8021, 0x00);
+    vram.write8(0x8030, 0x00);
+    vram.write8(0x8031, 0xff);
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 8);
+    oam.write8(0xfe02, 3);
+    registers.write8(R.LCDC, 0x97);
+
+    for (const line of [0, 8]) {
+      renderer.beginScanline(line, 0);
+      let guard = 0;
+      while (!renderer.stepScanlineDot() && guard < 1000) guard += 1;
+      expect(guard).toBeLessThan(1000);
+      renderer.finishScanline();
+    }
+    expect(renderer.framebuffer[0]).toBe(1);
+    expect(renderer.framebuffer[8 * 160]).toBe(2);
+  });
+
+  it("enforces the ten-sprite limit in streamed composition", () => {
+    const { registers, vram, oam, renderer } = setup();
+    setSolidTile(vram, 1, 2);
+    registers.write8(R.LCDC, 0x93);
+    for (let index = 0; index < 11; index += 1) {
+      const base = 0xfe00 + index * 4;
+      oam.write8(base, 16);
+      oam.write8(base + 1, 8);
+      oam.write8(base + 2, index === 10 ? 1 : 0);
+    }
+    renderer.beginScanline(0, 0);
+    let guard = 0;
+    while (!renderer.stepScanlineDot() && guard < 1000) guard += 1;
+    expect(renderer.framebuffer[0]).toBe(0);
+    renderer.finishScanline();
+  });
+
   it("rejects scanlines outside the visible display", () => {
     const { renderer } = setup();
     expect(() => renderer.renderScanline(-1)).toThrow(RangeError);
