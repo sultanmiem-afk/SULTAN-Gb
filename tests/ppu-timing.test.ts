@@ -84,10 +84,10 @@ describe("DmgPpuTiming", () => {
 
     timing.step(456); // line zero is above WY; window row must not advance
     timing.step(252); // line one renders with window row zero
-    expect(renderer.backgroundColorIds[160]).toBe(1);
+    expect(renderer.backgroundColorIds[0]).toBe(1);
     timing.step(204); // enter line two
     timing.step(252); // line two renders with window row one
-    expect(renderer.backgroundColorIds[320]).toBe(3);
+    expect(renderer.backgroundColorIds[0]).toBe(3);
   });
 
   it("requests VBlank exactly when line 144 begins", () => {
