@@ -45,7 +45,7 @@ export class DmgPpuScanlineRenderer {
    * Render one visible scanline. windowLine is the internal window row
    * counter; callers increment it only on lines where the window is visible.
    */
-  renderScanline(line: number, windowLine = line - this.registers.read8(R.WY)): void {
+  renderScanline(line: number, windowLine = Math.max(0, line - this.registers.read8(R.WY))): void {
     if (!Number.isInteger(line) || line < 0 || line >= DMG_SCREEN_HEIGHT) {
       throw new RangeError(`Invalid visible scanline: ${line}. Expected 0-143.`);
     }
