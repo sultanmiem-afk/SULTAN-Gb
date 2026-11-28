@@ -406,11 +406,28 @@ folderInput.addEventListener("change",()=>{
   const files=Array.from(folderInput.files||[]);
   showGames(files,files[0]?.webkitRelativePath.split("/")[0]||"Games");
 });
-try {
-  const db=await new Promise<IDBDatabase>((resolve,reject)=>{const q=indexedDB.open("360boy-library",1);q.onupgradeneeded=()=>q.result.createObjectStore("settings");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
-  const handle=await new Promise<DirHandle|undefined>((resolve,reject)=>{const q=db.transaction("settings").objectStore("settings").get("games-folder");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);}); db.close();
-  if(handle&&await handle.queryPermission({mode:"read"})==="granted"){await scanFolder(handle);}
-} catch { /* browsers without persistent folder permissions use the folder picker fallback */ }
+async function restoreSavedGamesFolder(): Promise<void> {
+  try {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const q = indexedDB.open("360boy-library", 1);
+      q.onupgradeneeded = () => q.result.createObjectStore("settings");
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => reject(q.error);
+    });
+    const handle = await new Promise<DirHandle | undefined>((resolve, reject) => {
+      const q = db.transaction("settings").objectStore("settings").get("games-folder");
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => reject(q.error);
+    });
+    db.close();
+    if (handle && await handle.queryPermission({ mode: "read" }) === "granted") {
+      await scanFolder(handle);
+    }
+  } catch {
+    // Browsers without persistent folder permissions use the folder picker fallback.
+  }
+}
+void restoreSavedGamesFolder();
 
 saveButton.addEventListener("click", () => {
   if (!machine) return;
