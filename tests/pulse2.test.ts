@@ -220,6 +220,31 @@ describe("DMG Pulse 2 channel", () => {
     expect(pulse.getFrequency()).toBe(frequency);
   });
 
+
+  it("stops envelope updates after an attempted step beyond volume zero", () => {
+    const pulse = new DmgPulse2();
+    pulse.write8(NR21_ADDRESS, 0xc0);
+    pulse.write8(NR22_ADDRESS, 0x01); // volume 0, decrease, period 1; DAC remains on
+    pulse.write8(NR24_ADDRESS, 0x80);
+    for (let i = 0; i < 3; i += 1) pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(0);
+    pulse.write8(NR22_ADDRESS, 0x09); // change direction; no restart until trigger
+    for (let i = 0; i < 16; i += 1) pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(0);
+  });
+
+  it("restarts the envelope when the channel is retriggered", () => {
+    const pulse = new DmgPulse2();
+    pulse.write8(NR21_ADDRESS, 0xc0);
+    pulse.write8(NR22_ADDRESS, 0x19);
+    pulse.write8(NR24_ADDRESS, 0x80);
+    pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(2);
+    pulse.write8(NR24_ADDRESS, 0x80);
+    pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(3);
+  });
+
   it("rejects invalid cycle counts", () => {
     const pulse = new DmgPulse2();
     expect(() => pulse.tick(-1)).toThrow(RangeError);
