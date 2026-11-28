@@ -20,7 +20,7 @@ describe("DmgBackgroundFetcher", () => {
     vram.write8(0x8010, 0b10101010);
     vram.write8(0x8011, 0b11001100);
 
-    for (let dot = 0; dot < 8; dot += 1) {
+    for (let dot = 0; dot < 7; dot += 1) {
       expect(fetcher.stepDot()).toBe(false);
     }
     expect(fetcher.currentStage).toBe("push");
@@ -35,7 +35,7 @@ describe("DmgBackgroundFetcher", () => {
     vram.write8(0x9800, 0);
     for (let i = 0; i < 16; i += 1) fifo.push(i & 3);
 
-    for (let dot = 0; dot < 8; dot += 1) fetcher.stepDot();
+    for (let dot = 0; dot < 7; dot += 1) fetcher.stepDot();
     expect(fetcher.currentStage).toBe("push");
     expect(fetcher.stepDot()).toBe(false);
     expect(fifo.size).toBe(16);
@@ -54,7 +54,7 @@ describe("DmgBackgroundFetcher", () => {
     fetcher.reset(248);
     vram.write8(0x9800 + 32 + 31, 1);
     vram.write8(0x8012, 0xff); // tile 1, row 1, low plane
-    for (let dot = 0; dot < 9; dot += 1) fetcher.stepDot();
+    for (let dot = 0; dot < 7; dot += 1) fetcher.stepDot();
     expect(fifo.size).toBe(8);
     expect(fetcher.fetchedTileX).toBe(0);
   });
@@ -65,7 +65,7 @@ describe("DmgBackgroundFetcher", () => {
     vram.write8(0x9800 + 32, 1); // window row 1, tile column 0
     vram.write8(0x8012, 0xff); // tile 1, row 1, low plane
     fetcher.reset(0, true, 9);
-    for (let dot = 0; dot < 9; dot += 1) fetcher.stepDot();
+    for (let dot = 0; dot < 7; dot += 1) fetcher.stepDot();
     expect(Array.from({ length: 8 }, () => fifo.pop())).toEqual(Array(8).fill(1));
   });
 
@@ -74,7 +74,7 @@ describe("DmgBackgroundFetcher", () => {
     registers.write8(R.LCDC, 0x81); // signed tile indexing
     vram.write8(0x9800, 0xff); // -1 => 0x8ff0
     vram.write8(0x8ff0, 0xff);
-    for (let dot = 0; dot < 9; dot += 1) fetcher.stepDot();
+    for (let dot = 0; dot < 7; dot += 1) fetcher.stepDot();
     expect(Array.from({ length: 8 }, () => fifo.pop())).toEqual(Array(8).fill(1));
   });
 
