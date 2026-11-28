@@ -26,11 +26,20 @@ export class DmgTimer implements MemoryMappedDevice {
   private timerModulo = 0;
   private timerControl = 0;
   private reloadDelay: number | null = null;
+  private readonly apuFrameSequencerListeners = new Set<() => void>();
 
   constructor(
     private readonly interrupts: InterruptRequester,
-    private readonly onApuFrameSequencerClock: () => void = () => {},
-  ) {}
+    onApuFrameSequencerClock: () => void = () => {},
+  ) {
+    this.apuFrameSequencerListeners.add(onApuFrameSequencerClock);
+  }
+
+  /** Subscribe an APU frame sequencer to DIV-APU falling edges. */
+  addApuFrameSequencerListener(listener: () => void): () => void {
+    this.apuFrameSequencerListeners.add(listener);
+    return () => this.apuFrameSequencerListeners.delete(listener);
+  }
 
   read8(address: number): number {
     switch (address) {
@@ -109,7 +118,7 @@ export class DmgTimer implements MemoryMappedDevice {
 
   private applyApuFallingEdge(oldSignal: boolean): void {
     if (oldSignal && !this.apuDividerSignal()) {
-      this.onApuFrameSequencerClock();
+      for (const listener of this.apuFrameSequencerListeners) listener();
     }
   }
 
