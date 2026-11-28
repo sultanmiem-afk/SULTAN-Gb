@@ -87,7 +87,7 @@ describe("DmgBackgroundPixelPipeline", () => {
   });
 
   it("adds six dots when the window fetcher restarts", () => {
-    const { registers, vram, pipeline } = setup();
+    const { registers, pipeline } = setup();
     const background = pipeline.renderLine(0);
     registers.write8(R.LCDC, 0xb1);
     registers.write8(R.WY, 0);
