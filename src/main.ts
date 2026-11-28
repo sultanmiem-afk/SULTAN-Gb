@@ -57,6 +57,11 @@ app.innerHTML = `
           <button id="pause-button" disabled>PAUSE</button>
           <button id="reset-button" disabled>RESET</button>
         </div>
+        <div class="action-row save-row">
+          <button id="save-button" disabled>SAVE DATA</button>
+          <label for="save-input" class="save-load">LOAD SAVE</label>
+          <input id="save-input" type="file" accept=".sav,application/octet-stream" />
+        </div>
         <div class="divider"></div>
         <span class="eyebrow">SYSTEM STATUS</span>
         <p class="status" id="status">WAITING FOR CARTRIDGE</p>
