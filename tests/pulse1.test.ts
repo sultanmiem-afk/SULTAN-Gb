@@ -190,7 +190,7 @@ describe("DMG Pulse 1 channel", () => {
   });
 
 
-  it("uses an eight-step timer when sweep period is zero but shift is enabled", () => {
+  it("does not perform periodic sweep calculations when sweep period is zero", () => {
     const pulse = new DmgPulse1();
     pulse.write8(NR10_ADDRESS, 0x01); // period 0, shift 1
     pulse.write8(NR12_ADDRESS, 0xf0);
@@ -199,7 +199,7 @@ describe("DMG Pulse 1 channel", () => {
     for (let step = 0; step < 7; step += 1) pulse.clockSweep();
     expect(pulse.getFrequency()).toBe(100);
     pulse.clockSweep();
-    expect(pulse.getFrequency()).toBe(150);
+    expect(pulse.getFrequency()).toBe(100);
   });
 
   it("does not apply sweep before its configured period expires", () => {
@@ -270,6 +270,38 @@ describe("DMG Pulse 1 channel", () => {
     expect(pulse.sample()).toBe(9);
     pulse.clockEnvelope();
     expect(pulse.sample()).toBe(10);
+  });
+
+
+  it("performs the immediate overflow check even when sweep period is zero", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x07); // period 0, shift 7
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.write8(NR14_ADDRESS, 0x87);
+    expect(pulse.isEnabled()).toBe(false);
+    expect(pulse.getFrequency()).toBe(2047);
+  });
+
+  it("stops envelope updates after an attempted step beyond volume 15", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0xc0);
+    pulse.write8(NR12_ADDRESS, 0xf9); // volume 15, increase, period 1
+    pulse.write8(NR14_ADDRESS, 0x80);
+    for (let i = 0; i < 3; i += 1) pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(15);
+    pulse.write8(NR12_ADDRESS, 0xf1); // changing register must not restart current envelope
+    for (let i = 0; i < 16; i += 1) pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(15);
+  });
+
+  it("does not clock envelope while the channel is disabled", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR12_ADDRESS, 0x19);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.write8(NR12_ADDRESS, 0x00);
+    pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(0);
   });
 
   it("rejects invalid cycle counts", () => {
