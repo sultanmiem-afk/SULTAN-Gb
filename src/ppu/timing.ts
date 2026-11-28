@@ -23,6 +23,7 @@ export class DmgPpuTiming {
   private lcdWasEnabled = false;
   private statInterruptLine = false;
   private windowLine = 0;
+  private frameCount = 0;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -32,6 +33,11 @@ export class DmgPpuTiming {
 
   get currentDot(): number {
     return this.dotInLine;
+  }
+
+  /** Number of completed visible frames, incremented when VBlank begins. */
+  get frame(): number {
+    return this.frameCount;
   }
 
   /** Advance the PPU by an integer number of LCD dots. */
@@ -105,6 +111,7 @@ export class DmgPpuTiming {
       this.registers.setScanline(nextLine);
 
       if (nextLine === VISIBLE_LINES) {
+        this.frameCount += 1;
         this.registers.setMode(1);
         this.interrupts.request(InterruptSource.VBlank);
       } else if (nextLine < VISIBLE_LINES) {
