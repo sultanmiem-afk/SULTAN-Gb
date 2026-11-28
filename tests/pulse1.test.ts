@@ -195,7 +195,7 @@ describe("DMG Pulse 1 channel", () => {
     pulse.write8(NR13_ADDRESS, 100);
     pulse.write8(NR14_ADDRESS, 0x80);
     pulse.clockSweep();
-    expect(pulse.read8(NR13_ADDRESS)).toBe(150);
+    expect(pulse.getFrequency()).toBe(150);
     expect(pulse.read8(NR14_ADDRESS) & 0x07).toBe(0);
   });
 
