@@ -58,11 +58,11 @@ describe("DmgPpuTiming", () => {
 
     const backgroundDots = new DmgBackgroundPixelPipeline(registers, vram).renderLine(0).dots;
     const transferEnd = 80 + Math.max(172, backgroundDots);
-    timing.step(transferEnd - 1);
-    expect(renderer.framebuffer[0]).toBe(0);
-    timing.step(1);
+    timing.step(87);
     expect(renderer.backgroundColorIds[0]).toBe(2);
     expect(renderer.framebuffer[0]).toBe(2);
+    expect(registers.mode).toBe(3);
+    timing.step(transferEnd - 87);
     expect(registers.mode).toBe(0);
   });
 
@@ -102,12 +102,13 @@ describe("DmgPpuTiming", () => {
 
     registers.write8(R.LCDC, 0x91);
     registers.write8(R.SCX, 7);
-    timing.step(252);
+    const backgroundDots = new DmgBackgroundPixelPipeline(registers, vram).renderLine(0).dots;
+    const transferEnd = 80 + Math.max(172, backgroundDots);
+    timing.step(transferEnd - 1);
     expect(registers.mode).toBe(3);
-    expect(timing.currentDot).toBe(252);
     timing.step(1);
     expect(registers.mode).toBe(0);
-    expect(timing.currentDot).toBe(253);
+    expect(timing.currentDot).toBe(transferEnd);
   });
 
   it("extends Mode 3 by the estimated sprite fetch penalty", () => {
@@ -128,7 +129,7 @@ describe("DmgPpuTiming", () => {
     expect(timing.currentDot).toBe(258);
   });
 
-  it("keeps the framebuffer unchanged until the Mode 3 transfer completes", () => {
+  it("streams the first background pixel before Mode 3 ends", () => {
     const registers = new DmgPpuRegisters();
     const interrupts = new DmgInterruptFlags();
     const vram = new DmgVideoRam();
@@ -142,10 +143,13 @@ describe("DmgPpuTiming", () => {
     vram.write8(0x8010, 0x00);
     vram.write8(0x8011, 0xff);
 
-    timing.step(251);
+    timing.step(86);
     expect(renderer.backgroundColorIds[0]).toBe(0);
-    timing.step(205);
+    timing.step(1);
     expect(renderer.backgroundColorIds[0]).toBe(2);
+    expect(registers.mode).toBe(3);
+    timing.step(165);
+    expect(registers.mode).toBe(0);
   });
 
   it("requests VBlank exactly when line 144 begins", () => {
