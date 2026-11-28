@@ -21,6 +21,12 @@ describe("DMG cartridge", () => {
     expect(cart.read8(0x4000)).toBe(1);
   });
 
+  it("keeps ROM-only external RAM accessible without an enable register", () => {
+    const cart = new DmgCartridge(makeRom(2, 0x08, 2));
+    cart.write8(0xa123, 0x6d);
+    expect(cart.read8(0xa123)).toBe(0x6d);
+  });
+
   it("switches MBC1 ROM banks and remaps forbidden bank zero", () => {
     const cart = new DmgCartridge(makeRom(4, 0x01));
     cart.write8(0x2000, 2);
