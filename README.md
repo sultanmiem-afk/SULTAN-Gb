@@ -26,10 +26,10 @@
 - **CPU:** LR35902 register file, ALU, primary and CB-prefixed opcode execution, interrupts, delayed IME, HALT/STOP and HALT bug handling.
 - **Memory:** DMG address map, WRAM/HRAM/VRAM/OAM, echo RAM, I/O routing, IF/IE, PPU access restrictions and DMA-aware CPU bus.
 - **PPU:** dot-stepped BG/window fetcher and FIFO, progressive framebuffer output, sprite composition and modeled fetch stalls, palettes, LCD modes, VBlank/STAT interrupts.
-- **Timing and input:** DIV/TIMA, joypad matrix, OAM DMA, serial shift register and interrupt behavior.
+- **Timing and input:** DIV/TIMA, joypad matrix, OAM DMA, serial internal/external clock modes, interrupts and two-end link cable.
 - **Audio:** four DMG channels, frame sequencer, stereo routing, mixer and sampled output.
 - **Cartridges:** ROM-only, MBC1, MBC2, MBC3 RTC and MBC5 banking, with battery RAM/RTC save-data import/export.
-- **Browser shell:** ROM loading, keyboard/touch controls, pause/reset and save-data import/export.
+- **Boot path:** optional 256-byte DMG boot-ROM overlay with FF50 handoff, or direct post-boot initialization.\n- **Browser shell:** ROM and optional boot-ROM loading, keyboard/touch controls, pause/reset and save-data import/export.
 
 ## Accuracy and compatibility status
 
