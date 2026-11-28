@@ -23,6 +23,8 @@ export class DmgSerialPort implements MemoryMappedDevice {
 
   get isTransferring(): boolean { return this.active; }
   get bitsTransferred(): number { return this.bitCount; }
+  get usesInternalClock(): boolean { return this.internalClock; }
+  peekOutputBit(): number { return (this.data >>> 7) & 1; }
 
   read8(address: number): number {
     if (address === SERIAL_DATA_ADDRESS) return this.data;
