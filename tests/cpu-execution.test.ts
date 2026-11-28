@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DmgCpu } from "../src/cpu/cpu";
-import type { MemoryBus } from "../src/memory/memory-bus";
+import type { MemoryBus } from "../src/memory/memory-bus";\nimport { DmgInterruptFlags, InterruptSource } from "../src/memory/interrupt-flags";\nimport { DmgInterruptEnable } from "../src/memory/interrupt-enable";
 
 function setup(program: number[]) {
   const memory = new Uint8Array(0x10000);
@@ -46,6 +46,50 @@ describe("LR35902 CPU execution", () => {
     expect(cpu.step()).toBe(12);
     expect(cpu.registers.de).toBe(0x1234);
   });
+  it("services the highest-priority enabled interrupt and pushes PC", () => {
+    const memory = new Uint8Array(0x10000);
+    const flags = new DmgInterruptFlags();
+    const enable = new DmgInterruptEnable();
+    flags.request(InterruptSource.Timer);
+    flags.request(InterruptSource.VBlank);
+    enable.enable(InterruptSource.Timer);
+    enable.enable(InterruptSource.VBlank);
+    const bus: MemoryBus = { read8: a => memory[a], write8: (a,v) => { memory[a] = v; } };
+    const cpu = new DmgCpu(bus, { interruptFlags: flags, interruptEnable: enable });
+    cpu.reset(true); cpu.ime = true;
+    expect(cpu.step()).toBe(20);
+    expect(cpu.registers.pc).toBe(0x40);
+    expect(cpu.registers.sp).toBe(0xfffc);
+    expect(memory[0xfffc]).toBe(0x00);
+    expect(memory[0xfffd]).toBe(0x01);
+    expect(flags.isRequested(InterruptSource.VBlank)).toBe(false);
+    expect(flags.isRequested(InterruptSource.Timer)).toBe(true);
+  });
+
+  it("wakes HALT when an enabled interrupt is pending even if IME is off", () => {
+    const flags = new DmgInterruptFlags(); const enable = new DmgInterruptEnable();
+    const memory = new Uint8Array(0x10000); memory[0x100] = 0x76; memory[0x101] = 0x00;
+    const cpu = new DmgCpu({ read8: a => memory[a], write8: (a,v) => { memory[a] = v; } }, { interruptFlags: flags, interruptEnable: enable });
+    cpu.reset(true);
+    expect(cpu.step()).toBe(4); expect(cpu.halted).toBe(true);
+    flags.request(InterruptSource.Joypad); enable.enable(InterruptSource.Joypad);
+    expect(cpu.step()).toBe(4); expect(cpu.halted).toBe(false);
+    expect(cpu.registers.pc).toBe(0x102);
+  });
+
+  it("applies the HALT bug by suppressing one opcode-fetch PC increment", () => {
+    const flags = new DmgInterruptFlags(); const enable = new DmgInterruptEnable();
+    flags.request(InterruptSource.Joypad); enable.enable(InterruptSource.Joypad);
+    const memory = new Uint8Array(0x10000); memory[0x100] = 0x76; memory[0x101] = 0x3e; memory[0x102] = 0x55;
+    const cpu = new DmgCpu({ read8: a => memory[a], write8: (a,v) => { memory[a] = v; } }, { interruptFlags: flags, interruptEnable: enable });
+    cpu.reset(true);
+    cpu.step();
+    expect(cpu.halted).toBe(false);
+    cpu.step();
+    expect(cpu.registers.a).toBe(0x3e);
+    expect(cpu.registers.pc).toBe(0x102);
+  });
+
   it("advances attached hardware by returned T-cycles", () => {
     const ticks: number[] = [];
     const memory = new Uint8Array(0x10000); memory[0x100] = 0;
