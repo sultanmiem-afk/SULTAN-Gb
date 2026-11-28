@@ -50,6 +50,19 @@ describe("LR35902 interrupt, HALT and STOP behavior", () => {
     expect(cpu.registers.pc).toBe(0x40);
   });
 
+  it("preserves the first EI delay across consecutive EI instructions", () => {
+    const { cpu, flags, enable } = setup([0xfb, 0xfb, 0x00]);
+    enable.write8(0xffff, 1);
+    flags.request(InterruptSource.VBlank);
+
+    expect(cpu.step()).toBe(4);
+    expect(cpu.ime).toBe(false);
+    expect(cpu.step()).toBe(4);
+    expect(cpu.ime).toBe(true);
+    expect(cpu.step()).toBe(20);
+    expect(cpu.registers.pc).toBe(0x40);
+  });
+
   it("implements the HALT bug when IME is off and an interrupt is pending", () => {
     const { cpu, flags, enable } = setup([0x76, 0x3e, 0x42]);
     enable.write8(0xffff, 1);
