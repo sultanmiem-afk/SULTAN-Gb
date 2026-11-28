@@ -98,15 +98,17 @@ export class DmgPpuScanlineRenderer {
   }
 
   /** Finish sprite composition after BG/window pixel output and Mode-3 stalls. */
-  finishScanline(): void {
-    if (!this.activePipeline) return;
+  finishScanline(): boolean {
+    if (!this.activePipeline) return false;
     if (!this.activePipeline.complete) throw new Error("Cannot finish a scanline before its pixel pipeline completes.");
+    const windowWasUsed = this.activePipeline.didStartWindow;
     this.activePipeline = undefined;
     this.activeLine = -1;
     this.activeSprites = [];
     this.spriteStalls = [];
     this.nextSpriteStall = 0;
     this.spriteStallRemaining = 0;
+    return windowWasUsed;
   }
 
   abortScanline(): void {
