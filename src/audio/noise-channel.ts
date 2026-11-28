@@ -65,7 +65,8 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
   /** Advance the LFSR timer by an integer number of T-cycles. */
   tick(tCycles: number): void {
     this.assertCycles(tCycles);
-    if (!this.enabled) return;
+    if (!this.enabled || this.clockShiftStopsLfsr()) return;
+    if (this.timer === 0) this.timer = this.periodInTCycles();
 
     for (let cycle = 0; cycle < tCycles; cycle += 1) {
       if (this.timer > 0) this.timer -= 1;
@@ -148,10 +149,15 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
   private periodInTCycles(): number {
     const divisorCode = this.nr43 & 0x07;
     const clockShift = (this.nr43 >>> 4) & 0x0f;
+    if (clockShift >= 14) return 0;
     return DIVISOR_TABLE[divisorCode] * (2 ** clockShift);
   }
 
-  private envelopePeriod(): number {
+  private clockShiftStopsLfsr(): boolean {
+    return ((this.nr43 >>> 4) & 0x0f) >= 14;
+  }
+
+  private envelopePeriod(): {
     return this.nr42 & 0x07;
   }
 
