@@ -39,23 +39,29 @@ export class DmgPpuScanlineRenderer {
     this.backgroundColorIds.fill(0);
   }
 
+  /** Run the BG/window fetch pipeline to determine this line's Mode 3 work. */
+  measureScanline(line: number, windowLine = Math.max(0, line - this.registers.read8(R.WY))): number {
+    this.assertScanline(line, windowLine);
+    const result = new DmgBackgroundPixelPipeline(this.registers, this.vram).renderLine(line, windowLine);
+    this.preparedBackground = { line, windowLine, colorIds: result.colorIds, dots: result.dots };
+    return result.dots;
+  }
+
   /**
    * Render one visible scanline. windowLine is the internal window row
    * counter; callers increment it only on lines where the window is visible.
    */
   renderScanline(line: number, windowLine = Math.max(0, line - this.registers.read8(R.WY))): number {
-    if (!Number.isInteger(line) || line < 0 || line >= DMG_SCREEN_HEIGHT) {
-      throw new RangeError(`Invalid visible scanline: ${line}. Expected 0-143.`);
-    }
-    if (!Number.isInteger(windowLine) || windowLine < 0) {
-      throw new RangeError(`Invalid window line: ${windowLine}.`);
-    }
+    this.assertScanline(line, windowLine);
 
     const lcdc = this.registers.read8(R.LCDC);
     const lineOffset = line * DMG_SCREEN_WIDTH;
     const bgp = this.registers.read8(R.BGP);
-    const background = new DmgBackgroundPixelPipeline(this.registers, this.vram)
-      .renderLine(line, windowLine);
+    const prepared = this.preparedBackground;
+    this.preparedBackground = undefined;
+    const background = prepared?.line === line && prepared.windowLine === windowLine
+      ? { colorIds: prepared.colorIds, dots: prepared.dots }
+      : new DmgBackgroundPixelPipeline(this.registers, this.vram).renderLine(line, windowLine);
 
     for (let x = 0; x < DMG_SCREEN_WIDTH; x += 1) {
       const colorId = background.colorIds[x];
@@ -65,6 +71,15 @@ export class DmgPpuScanlineRenderer {
 
     if ((lcdc & 0x02) !== 0) this.renderSprites(line, lineOffset, lcdc);
     return background.dots;
+  }
+
+  private assertScanline(line: number, windowLine: number): void {
+    if (!Number.isInteger(line) || line < 0 || line >= DMG_SCREEN_HEIGHT) {
+      throw new RangeError(`Invalid visible scanline: ${line}. Expected 0-143.`);
+    }
+    if (!Number.isInteger(windowLine) || windowLine < 0) {
+      throw new RangeError(`Invalid window line: ${windowLine}.`);
+    }
   }
 
   private renderSprites(line: number, lineOffset: number, lcdc: number): void {
