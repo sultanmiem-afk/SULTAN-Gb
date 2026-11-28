@@ -29,6 +29,8 @@ export class DmgPulse2 implements MemoryMappedDevice {
   private frequency = 0;
   private timer = 0;
   private dutyPosition = 0;
+  private hasTriggered = false;
+  private firstDutyStepMuted = true;
   private envelopeVolume = 0;
   private envelopeTimer = 0;
 
@@ -71,11 +73,13 @@ export class DmgPulse2 implements MemoryMappedDevice {
   /** Advance the pulse timer by an integer number of T-cycles. */
   tick(tCycles: number): void {
     this.assertCycles(tCycles);
+    if (!this.hasTriggered) return;
     for (let cycle = 0; cycle < tCycles; cycle += 1) {
       if (this.timer > 0) this.timer -= 1;
       if (this.timer === 0) {
         this.timer = this.periodInTCycles();
         this.dutyPosition = (this.dutyPosition + 1) & 7;
+        this.firstDutyStepMuted = false;
       }
     }
   }
@@ -90,8 +94,7 @@ export class DmgPulse2 implements MemoryMappedDevice {
 
   /** Clock the volume envelope (frame-sequencer step 7). */
   clockEnvelope(): void {
-    const period = this.envelopePeriod();
-    if (period === 0) return;
+    const period = this.envelopePeriod() || 8;
     if (this.envelopeTimer > 0) this.envelopeTimer -= 1;
     if (this.envelopeTimer !== 0) return;
 
@@ -104,6 +107,7 @@ export class DmgPulse2 implements MemoryMappedDevice {
   /** Current 4-bit DAC level; zero means silence. */
   sample(): number {
     if (!this.enabled || !this.isDacEnabled()) return 0;
+    if (this.firstDutyStepMuted) return 0;
     const duty = (this.nr21 >>> 6) & 0x03;
     return DUTY_PATTERNS[duty][this.dutyPosition] === 1
       ? this.envelopeVolume
@@ -126,9 +130,10 @@ export class DmgPulse2 implements MemoryMappedDevice {
     this.enabled = this.isDacEnabled();
     if (this.lengthCounter === 0) this.lengthCounter = 64;
     this.timer = this.periodInTCycles();
-    this.dutyPosition = 0;
+    if (!this.hasTriggered) this.firstDutyStepMuted = true;
+    this.hasTriggered = true;
     this.envelopeVolume = (this.nr22 >>> 4) & 0x0f;
-    this.envelopeTimer = this.envelopePeriod();
+    this.envelopeTimer = this.envelopePeriod() || 8;
   }
 
   private updateFrequencyFromRegisters(): void {
