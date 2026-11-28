@@ -285,14 +285,16 @@ describe("DMG Pulse 1 channel", () => {
 
   it("stops envelope updates after an attempted step beyond volume 15", () => {
     const pulse = new DmgPulse1();
-    pulse.write8(NR11_ADDRESS, 0xc0);
+    pulse.write8(NR11_ADDRESS, 0x40);
     pulse.write8(NR12_ADDRESS, 0xf9); // volume 15, increase, period 1
-    pulse.write8(NR14_ADDRESS, 0x80);
-    for (let i = 0; i < 3; i += 1) pulse.clockEnvelope();
-    expect(pulse.sample()).toBe(15);
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.write8(NR14_ADDRESS, 0x87);
+    pulse.tick(28); // reach a high duty step so the channel is audibly non-zero
+    pulse.clockEnvelope(); // attempted step beyond 15 stops the envelope
+    expect(pulse.getEnvelopeVolume()).toBe(15);
     pulse.write8(NR12_ADDRESS, 0xf1); // changing register must not restart current envelope
     for (let i = 0; i < 16; i += 1) pulse.clockEnvelope();
-    expect(pulse.sample()).toBe(15);
+    expect(pulse.getEnvelopeVolume()).toBe(15);
   });
 
   it("does not clock envelope while the channel is disabled", () => {
@@ -300,8 +302,9 @@ describe("DMG Pulse 1 channel", () => {
     pulse.write8(NR12_ADDRESS, 0x19);
     pulse.write8(NR14_ADDRESS, 0x80);
     pulse.write8(NR12_ADDRESS, 0x00);
+    const volumeBefore = pulse.getEnvelopeVolume();
     pulse.clockEnvelope();
-    expect(pulse.sample()).toBe(0);
+    expect(pulse.getEnvelopeVolume()).toBe(volumeBefore);
   });
 
   it("rejects invalid cycle counts", () => {
