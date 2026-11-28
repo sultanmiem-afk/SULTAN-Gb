@@ -104,6 +104,41 @@ describe("DMG Noise channel timer and LFSR", () => {
     expect(noise.getTimerPeriod()).toBe(8);
   });
 
+
+  it("does not clock the LFSR when NR43 clock shift is 14 or 15", () => {
+    const noise = makeNoise(0xe0);
+    expect(noise.getTimerPeriod()).toBe(0);
+    noise.tick(4_000_000);
+    expect(noise.getLfsr()).toBe(0x7fff);
+
+    noise.write8(NR43_ADDRESS, 0xf0);
+    noise.tick(4_000_000);
+    expect(noise.getLfsr()).toBe(0x7fff);
+  });
+
+  it("stops LFSR clocks immediately when NR43 changes to shift 14", () => {
+    const noise = makeNoise(0x00);
+    noise.tick(4);
+    noise.write8(NR43_ADDRESS, 0xe0);
+    noise.tick(100_000);
+    expect(noise.getLfsr()).toBe(0x7fff);
+
+    noise.write8(NR43_ADDRESS, 0x00);
+    noise.tick(8);
+    expect(noise.getLfsr()).toBe(0x3fff);
+  });
+
+  it("keeps the LFSR locked when switching to 7-bit mode with seven zero bits", () => {
+    const noise = makeNoise(0x00);
+    noise.tick(8 * 15);
+    expect(noise.getLfsr() & 0x7f).toBe(0);
+
+    noise.write8(NR43_ADDRESS, 0x08);
+    const lockedState = noise.getLfsr();
+    noise.tick(8 * 100);
+    expect(noise.getLfsr()).toBe(lockedState);
+  });
+
   it("produces identical LFSR state for split and combined tick calls", () => {
     const combined = makeNoise(0x23);
     const split = makeNoise(0x23);
@@ -150,6 +185,25 @@ describe("DMG Noise channel envelope, DAC, and length", () => {
     expect(noise.getEnvelopeVolume()).toBe(10);
     noise.clockEnvelope();
     expect(noise.getEnvelopeVolume()).toBe(9);
+  });
+
+
+  it("does not disable the channel when the envelope reaches zero", () => {
+    const noise = new DmgNoiseChannel();
+    noise.write8(NR42_ADDRESS, 0x01);
+    noise.write8(NR44_ADDRESS, 0x80);
+    for (let i = 0; i < 8; i += 1) noise.clockEnvelope();
+    expect(noise.getEnvelopeVolume()).toBe(0);
+    expect(noise.isEnabled()).toBe(true);
+  });
+
+  it("does not disable the channel when the envelope reaches fifteen", () => {
+    const noise = new DmgNoiseChannel();
+    noise.write8(NR42_ADDRESS, 0xf9);
+    noise.write8(NR44_ADDRESS, 0x80);
+    for (let i = 0; i < 8; i += 1) noise.clockEnvelope();
+    expect(noise.getEnvelopeVolume()).toBe(15);
+    expect(noise.isEnabled()).toBe(true);
   });
 
   it("disables the channel when the DAC is disabled", () => {
