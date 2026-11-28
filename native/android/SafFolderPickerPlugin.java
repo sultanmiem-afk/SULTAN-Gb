@@ -2,6 +2,7 @@ package com.sultanmiem.boy360;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
@@ -88,10 +89,33 @@ public class SafFolderPickerPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void setOrientation(PluginCall call) {
+        String orientation = call.getString("orientation", "portrait");
+        if (!"portrait".equals(orientation) && !"landscape".equals(orientation)) {
+            call.reject("اتجاه الشاشة غير صالح.");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            getActivity().setRequestedOrientation(
+                    "landscape".equals(orientation)
+                            ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                            : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            );
+            call.resolve();
+        });
+    }
+
     private JSArray listGames(Uri treeUri) throws Exception {
         JSArray games = new JSArray();
         String treeId = DocumentsContract.getTreeDocumentId(treeUri);
-        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeId);
+        listGamesInDirectory(treeUri, treeId, games, 0);
+        return games;
+    }
+
+    private void listGamesInDirectory(Uri treeUri, String directoryId, JSArray games, int depth) throws Exception {
+        if (depth > 4) return;
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, directoryId);
         String[] projection = {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -99,11 +123,17 @@ public class SafFolderPickerPlugin extends Plugin {
                 DocumentsContract.Document.COLUMN_SIZE
         };
         try (Cursor cursor = getContext().getContentResolver().query(childrenUri, projection, null, null, null)) {
-            if (cursor == null) return games;
+            if (cursor == null) return;
             while (cursor.moveToNext()) {
                 String name = cursor.getString(1);
-                if (name == null || !name.toLowerCase().endsWith(".gb")) continue;
                 String documentId = cursor.getString(0);
+                String mimeType = cursor.getString(2);
+                if (name == null || documentId == null) continue;
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mimeType)) {
+                    listGamesInDirectory(treeUri, documentId, games, depth + 1);
+                    continue;
+                }
+                if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".gb")) continue;
                 Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
                 JSObject game = new JSObject();
                 game.put("name", name);
@@ -112,7 +142,6 @@ public class SafFolderPickerPlugin extends Plugin {
                 games.put(game);
             }
         }
-        return games;
     }
 
     @PluginMethod
