@@ -200,7 +200,9 @@ input.addEventListener("change", async () => {
 saveButton.addEventListener("click", () => {
   if (!machine) return;
   const saveData = machine.cartridge.exportSave();
-  const blob = new Blob([saveData.buffer as ArrayBuffer], { type: "application/octet-stream" });
+  const saveBuffer = new ArrayBuffer(saveData.byteLength);
+  new Uint8Array(saveBuffer).set(saveData);
+  const blob = new Blob([saveBuffer], { type: "application/octet-stream" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
