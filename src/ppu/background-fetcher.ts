@@ -2,7 +2,7 @@ import type { MemoryMappedDevice } from "../memory/memory-device";
 import { DmgPpuRegisters, PPU_REGISTER_ADDRESSES as R } from "./registers";
 import { DmgPixelFifo } from "./pixel-fifo";
 
-type FetchStage = "tile" | "low" | "high" | "sleep" | "push";
+type FetchStage = "tile" | "low" | "high" | "push";
 
 const TILE_MAP_0 = 0x9800;
 const TILE_MAP_1 = 0x9c00;
@@ -96,9 +96,6 @@ export class DmgBackgroundFetcher {
         break;
       case "high":
         this.fetchTileByte(true);
-        this.stage = "sleep";
-        break;
-      case "sleep":
         this.stage = "push";
         break;
     }
