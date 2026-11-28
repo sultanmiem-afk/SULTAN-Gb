@@ -91,8 +91,8 @@ describe("DmgPpuScanlineRenderer", () => {
     oam.write8(0xfe00, 16);
     oam.write8(0xfe01, 13); // screen X=5 => six-dot fetch penalty
     expect(renderer.measureSpriteFetchPenalty(0)).toBe(6);
-    registers.write8(R.SCX, 1);
-    expect(renderer.measureSpriteFetchPenalty(0)).toBe(11);
+    registers.write8(R.SCX, 4);
+    expect(renderer.measureSpriteFetchPenalty(0)).toBe(10);
   });
 
   it("does not charge sprite fetch time when OBJ is disabled or X is invisible", () => {
