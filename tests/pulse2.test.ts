@@ -58,25 +58,77 @@ describe("DMG Pulse 2 channel", () => {
     expect(pulse.sample()).toBe(0);
   });
 
-  it("loads initial envelope volume on trigger", () => {
-    const pulse = new DmgPulse2();
-    pulse.write8(NR21_ADDRESS, 0x80);
-    pulse.write8(NR22_ADDRESS, 0xa0);
-    pulse.write8(NR24_ADDRESS, 0x80);
-    expect(pulse.sample()).toBe(10);
-  });
-
-  it("advances duty position after the selected frequency period", () => {
+  it("outputs zero for the first duty step after the first trigger", () => {
     const pulse = new DmgPulse2();
     pulse.write8(NR21_ADDRESS, 0x40);
     pulse.write8(NR22_ADDRESS, 0xf0);
     pulse.write8(NR23_ADDRESS, 0xff);
     pulse.write8(NR24_ADDRESS, 0x87);
+    expect(pulse.sample()).toBe(0);
+    pulse.tick(4);
+    expect(pulse.sample()).toBe(0);
+  });
+
+  it("loads the initial envelope volume and outputs it on an active duty step", () => {
+    const pulse = new DmgPulse2();
+    pulse.write8(NR21_ADDRESS, 0xc0);
+    pulse.write8(NR22_ADDRESS, 0xa0);
+    pulse.write8(NR23_ADDRESS, 0xff);
+    pulse.write8(NR24_ADDRESS, 0x87);
+    expect(pulse.sample()).toBe(0);
+    pulse.tick(4);
+    expect(pulse.sample()).toBe(10);
+  });
+
+  it("does not advance the duty clock before the first trigger", () => {
+    const pulse = new DmgPulse2();
+    pulse.write8(NR21_ADDRESS, 0xc0);
+    pulse.write8(NR22_ADDRESS, 0xf0);
+    pulse.write8(NR23_ADDRESS, 0xff);
+    pulse.write8(NR24_ADDRESS, 0x87);
+    pulse.tick(100);
+    expect(pulse.sample()).toBe(0);
+    pulse.tick(4);
+    expect(pulse.sample()).toBe(15);
+  });
+
+  it("preserves duty position across retriggers while restarting its timer", () => {
+    const pulse = new DmgPulse2();
+    pulse.write8(NR21_ADDRESS, 0x40);
+    pulse.write8(NR22_ADDRESS, 0xf0);
+    pulse.write8(NR23_ADDRESS, 0xff);
+    pulse.write8(NR24_ADDRESS, 0x87);
+    pulse.tick(4 * 7);
+    expect(pulse.sample()).toBe(15);
+    pulse.write8(NR24_ADDRESS, 0x80);
     expect(pulse.sample()).toBe(15);
     pulse.tick(3);
     expect(pulse.sample()).toBe(15);
     pulse.tick(1);
-    expect(pulse.sample()).toBe(0);
+    expect(pulse.sample()).toBe(15);
+  });
+
+  it("matches all four duty patterns across a complete eight-step cycle", () => {
+    const patterns = [
+      [0, 0, 0, 0, 0, 0, 0, 1],
+      [1, 0, 0, 0, 0, 0, 0, 1],
+      [1, 0, 0, 0, 0, 1, 1, 1],
+      [0, 1, 1, 1, 1, 1, 1, 0],
+    ];
+    for (let duty = 0; duty < patterns.length; duty += 1) {
+      const pulse = new DmgPulse2();
+      pulse.write8(NR21_ADDRESS, duty << 6);
+      pulse.write8(NR22_ADDRESS, 0xf0);
+      pulse.write8(NR23_ADDRESS, 0xff);
+      pulse.write8(NR24_ADDRESS, 0x87);
+      expect(pulse.sample()).toBe(0);
+      for (let step = 1; step < 8; step += 1) {
+        pulse.tick(4);
+        expect(pulse.sample()).toBe(patterns[duty][step] * 15);
+      }
+      pulse.tick(4);
+      expect(pulse.sample()).toBe(patterns[duty][0] * 15);
+    }
   });
 
   it("decrements and expires enabled length", () => {
@@ -113,6 +165,7 @@ describe("DMG Pulse 2 channel", () => {
     pulse.write8(NR21_ADDRESS, 0x80);
     pulse.write8(NR22_ADDRESS, 0x99);
     pulse.write8(NR24_ADDRESS, 0x80);
+    pulse.tick(4);
     pulse.clockEnvelope();
     expect(pulse.sample()).toBe(10);
   });
@@ -122,8 +175,22 @@ describe("DMG Pulse 2 channel", () => {
     pulse.write8(NR21_ADDRESS, 0x80);
     pulse.write8(NR22_ADDRESS, 0xa1);
     pulse.write8(NR24_ADDRESS, 0x80);
+    pulse.tick(4);
     pulse.clockEnvelope();
     expect(pulse.sample()).toBe(9);
+  });
+
+  it("treats an envelope period of zero as eight envelope clocks", () => {
+    const pulse = new DmgPulse2();
+    pulse.write8(NR21_ADDRESS, 0xc0);
+    pulse.write8(NR22_ADDRESS, 0x98); // initial 9, increase, period 0
+    pulse.write8(NR23_ADDRESS, 0xff);
+    pulse.write8(NR24_ADDRESS, 0x87);
+    pulse.tick(4);
+    for (let step = 0; step < 7; step += 1) pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(9);
+    pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(10);
   });
 
   it("does not sweep or modify frequency during envelope/length clocks", () => {
