@@ -47,6 +47,25 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Install native SAF folder picker
+        run: |
+          mkdir -p android/app/src/main/java/com/sultanmiem/boy360
+          cp native/android/SafFolderPickerPlugin.java android/app/src/main/java/com/sultanmiem/boy360/SafFolderPickerPlugin.java
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/src/main/java/com/sultanmiem/boy360/MainActivity.java")
+          source = path.read_text()
+          source = source.replace(
+              "package com.sultanmiem.boy360;",
+              "package com.sultanmiem.boy360;\\n\\nimport android.os.Bundle;\\nimport com.getcapacitor.BridgeActivity;\\n"
+          )
+          source = source.replace(
+              "public class MainActivity extends BridgeActivity {",
+              "public class MainActivity extends BridgeActivity {\\n    @Override\\n    public void onCreate(Bundle savedInstanceState) {\\n        registerPlugin(SafFolderPickerPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }"
+          )
+          path.write_text(source)
+          PY
+
       - name: Configure Android app
         run: |
           python3 - <<'PY'
