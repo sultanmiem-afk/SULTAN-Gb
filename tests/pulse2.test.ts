@@ -141,7 +141,7 @@ describe("DMG Pulse 2 channel", () => {
     pulse.tick(4 * 7);
     expect(pulse.sample()).toBe(15);
     pulse.tick(2);
-    pulse.write8(NR24_ADDRESS, 0x80);
+    pulse.write8(NR24_ADDRESS, 0x87);
     pulse.tick(4);
     expect(pulse.sample()).toBe(15);
     pulse.tick(2);
