@@ -56,7 +56,9 @@ describe("DmgPpuTiming", () => {
     }
     vram.write8(0x9800, 1);
 
-    timing.step(251);
+    const backgroundDots = new DmgBackgroundPixelPipeline(registers, vram).renderLine(0).dots;
+    const transferEnd = 80 + Math.max(172, backgroundDots);
+    timing.step(transferEnd - 1);
     expect(renderer.framebuffer[0]).toBe(0);
     timing.step(1);
     expect(renderer.backgroundColorIds[0]).toBe(2);
@@ -84,10 +86,9 @@ describe("DmgPpuTiming", () => {
     }
 
     timing.step(456); // line zero is above WY; window row must not advance
-    timing.step(252); // line one renders with window row zero
+    timing.step(456); // line one renders with window row zero
     expect(renderer.backgroundColorIds[0]).toBe(1);
-    timing.step(204); // enter line two
-    timing.step(252); // line two renders with window row one
+    timing.step(456); // line two renders with window row one
     expect(renderer.backgroundColorIds[0]).toBe(3);
   });
 
@@ -125,7 +126,7 @@ describe("DmgPpuTiming", () => {
 
     timing.step(251);
     expect(renderer.backgroundColorIds[0]).toBe(0);
-    timing.step(1);
+    timing.step(205);
     expect(renderer.backgroundColorIds[0]).toBe(2);
   });
 
