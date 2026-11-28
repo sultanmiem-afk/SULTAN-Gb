@@ -34,7 +34,7 @@ for that region. Address classification remains centralized in
 | E000-FDFF | WRAM after echo-address translation |
 | FE00-FE9F | OAM |
 | FEA0-FEFF | Explicit unusable-area device |
-| FF00-FF7F | I/O registers |
+| FF00-FF0E | I/O registers |\n| FF0F | Interrupt Flags (IF) |\n| FF10-FF7F | I/O registers |
 | FF80-FFFE | HRAM |
 | FFFF | Interrupt Enable register |
 
@@ -50,8 +50,7 @@ sprite entries. The bus can receive it as `oam: new DmgOam()`. PPU access
 restrictions and DMA behavior are not implemented yet.
 
 `DmgHighRam` implements the HRAM slot with one 127-byte array. The bus can
-receive it as `highRam: new DmgHighRam()`. The FFFF Interrupt Enable register
-remains a separate device.
+receive it as `highRam: new DmgHighRam()`.\n\n`DmgInterruptFlags` handles FF0F and can be supplied as\n`interruptFlags: new DmgInterruptFlags()`. `DmgInterruptEnable` handles FFFF\nand can be supplied as `interruptEnable: new DmgInterruptEnable()`. Both\nregisters expose the five DMG interrupt sources; CPU interrupt dispatch and\nIME behavior are deferred to CPU integration.
 
 The cartridge device owns both cartridge windows because the mapper controls
 which ROM or external RAM bank is visible. Echo RAM is not a separate memory
