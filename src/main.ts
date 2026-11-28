@@ -53,6 +53,8 @@ app.innerHTML = `
         <div class="panel-heading"><span class="eyebrow">CARTRIDGE SLOT</span><span class="slot-indicator" id="slot-indicator"></span></div>
         <label class="load-button" for="rom-input">LOAD ROM FILE</label>
         <input id="rom-input" type="file" accept=".gb,.gbc,application/octet-stream" />
+        <label class="boot-rom-button" for="boot-rom-input" id="boot-rom-label">OPTIONAL DMG BOOT ROM · NONE</label>
+        <input id="boot-rom-input" type="file" accept=".bin,application/octet-stream" />
         <div class="action-row">
           <button id="pause-button" disabled>PAUSE</button>
           <button id="reset-button" disabled>RESET</button>
@@ -92,6 +94,8 @@ const pauseButton = document.querySelector<HTMLButtonElement>("#pause-button")!;
 const resetButton = document.querySelector<HTMLButtonElement>("#reset-button")!;
 const saveButton = document.querySelector<HTMLButtonElement>("#save-button")!;
 const saveInput = document.querySelector<HTMLInputElement>("#save-input")!;
+const bootRomInput = document.querySelector<HTMLInputElement>("#boot-rom-input")!;
+const bootRomLabel = document.querySelector<HTMLLabelElement>("#boot-rom-label")!;
 const colors = [[15,56,15],[48,98,48],[139,172,15],[155,188,15]];
 const keyMap: Record<string, JoypadButton> = {
   ArrowRight:"right", ArrowLeft:"left", ArrowUp:"up", ArrowDown:"down",
@@ -99,6 +103,7 @@ const keyMap: Record<string, JoypadButton> = {
 };
 let machine: DmgEmulator | null = null;
 let loadedRom: Uint8Array | null = null;
+let bootRomImage: Uint8Array | null = null;
 let running = false;
 let previousTime = 0;
 let cycleBudget = 0;
@@ -106,6 +111,9 @@ let audioContext: AudioContext | null = null;
 let rtcPreviousTime = 0;
 
 function setStatus(value: string): void { status.textContent = value; }
+function createMachine(rom: Uint8Array): DmgEmulator {
+  return bootRomImage ? new DmgEmulator(rom, false, bootRomImage) : new DmgEmulator(rom, true);
+}
 function drawFrame(): void {
   if (!machine) return;
   const pixels = machine.renderer.framebuffer;
@@ -181,13 +189,38 @@ function frame(time: number): void {
 }
 requestAnimationFrame(frame);
 
+bootRomInput.addEventListener("change", async () => {
+  const file = bootRomInput.files?.[0];
+  if (!file) return;
+  try {
+    const image = new Uint8Array(await file.arrayBuffer());
+    if (image.length !== 0x100) throw new RangeError("DMG boot ROM must be exactly 256 bytes.");
+    bootRomImage = image;
+    bootRomLabel.textContent = "OPTIONAL DMG BOOT ROM · LOADED";
+    if (loadedRom) {
+      const save = machine?.cartridge.exportSave();
+      machine = createMachine(loadedRom);
+      if (save) machine.cartridge.importSave(save);
+      running = true;
+      previousTime = 0;
+      cycleBudget = 0;
+      pauseButton.textContent = "PAUSE";
+      setStatus("BOOT ROM ENABLED · RESTARTED");
+    } else {
+      setStatus("BOOT ROM READY · LOAD A CARTRIDGE");
+    }
+  } catch (error) {
+    setStatus("BOOT ROM ERROR: " + (error instanceof Error ? error.message : String(error)));
+  }
+});
+
 input.addEventListener("change", async () => {
   const file = input.files?.[0];
   if (!file) return;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     loadedRom = bytes;
-    machine = new DmgEmulator(bytes, true);
+    machine = createMachine(bytes);
     machine.renderer.clear(0);
     running = true;
     previousTime = 0;
@@ -249,7 +282,7 @@ resetButton.addEventListener("click", () => {
   if (!loadedRom) return;
   try {
     const save = machine?.cartridge.exportSave();
-    machine = new DmgEmulator(loadedRom, true);
+    machine = createMachine(loadedRom);
     if (save) machine.cartridge.importSave(save);
     running = true;
     previousTime = 0;
