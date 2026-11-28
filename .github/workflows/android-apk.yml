@@ -57,7 +57,7 @@ jobs:
           source = path.read_text()
           source = source.replace(
               "package com.sultanmiem.boy360;",
-              "package com.sultanmiem.boy360;\\n\\nimport android.os.Bundle;\\nimport com.getcapacitor.BridgeActivity;\\n"
+              "package com.sultanmiem.boy360;\\n\\nimport android.os.Bundle;\\n"
           )
           source = source.replace(
               "public class MainActivity extends BridgeActivity {",
