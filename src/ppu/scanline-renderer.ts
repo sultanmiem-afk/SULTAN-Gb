@@ -47,6 +47,28 @@ export class DmgPpuScanlineRenderer {
     return result.dots;
   }
 
+  /** Estimate DMG Mode-3 sprite fetch stalls for the selected OAM entries. */
+  measureSpriteFetchPenalty(line: number): number {
+    this.assertScanline(line, 0);
+    const lcdc = this.registers.read8(R.LCDC);
+    if ((lcdc & 0x02) === 0) return 0;
+    const height = (lcdc & 0x04) !== 0 ? 16 : 8;
+    const scx = this.registers.read8(R.SCX);
+    let selected = 0;
+    let penalty = 0;
+    for (let index = 0; index < 40 && selected < MAX_SPRITES_PER_LINE; index += 1) {
+      const base = OAM_START + index * 4;
+      const spriteY = this.oam.read8(base) - 16;
+      if (line < spriteY || line >= spriteY + height) continue;
+      selected += 1;
+      const rawX = this.oam.read8(base + 1);
+      if (rawX === 0 || rawX >= 168) continue;
+      const phase = (rawX - 8 + scx) & 7;
+      penalty += 11 - Math.min(5, phase);
+    }
+    return penalty;
+  }
+
   /**
    * Render one visible scanline. windowLine is the internal window row
    * counter; callers increment it only on lines where the window is visible.
