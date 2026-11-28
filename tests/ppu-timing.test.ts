@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DmgInterruptFlags, InterruptSource } from "../src/memory/interrupt-flags";
+import { DmgOam } from "../src/memory/oam";
+import { DmgVideoRam } from "../src/memory/video-ram";
 import { DmgPpuRegisters, PPU_REGISTER_ADDRESSES as R } from "../src/ppu/registers";
+import { DmgPpuScanlineRenderer } from "../src/ppu/scanline-renderer";
 import { DmgPpuTiming } from "../src/ppu/timing";
 
 function createPpu() {
@@ -33,6 +36,58 @@ describe("DmgPpuTiming", () => {
     expect(ppu.registers.ly).toBe(1);
     expect(ppu.registers.mode).toBe(2);
     expect(ppu.timing.currentDot).toBe(0);
+  });
+
+  it("renders the scanline through the active PPU timing pipeline", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const vram = new DmgVideoRam();
+    const oam = new DmgOam();
+    const renderer = new DmgPpuScanlineRenderer(registers, vram, oam);
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+
+    registers.write8(R.LCDC, 0x91);
+    registers.write8(R.BGP, 0xe4);
+    // Tile 1: every pixel has raw color ID 2.
+    for (let row = 0; row < 8; row += 1) {
+      vram.write8(0x8010 + row * 2, 0x00);
+      vram.write8(0x8011 + row * 2, 0xff);
+    }
+    vram.write8(0x9800, 1);
+
+    timing.step(251);
+    expect(renderer.framebuffer[0]).toBe(0);
+    timing.step(1);
+    expect(renderer.backgroundColorIds[0]).toBe(2);
+    expect(renderer.framebuffer[0]).toBe(2);
+    expect(registers.mode).toBe(0);
+  });
+
+  it("increments the internal window row only on visible window lines", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const vram = new DmgVideoRam();
+    const oam = new DmgOam();
+    const renderer = new DmgPpuScanlineRenderer(registers, vram, oam);
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+
+    registers.write8(R.LCDC, 0xf1);
+    registers.write8(R.BGP, 0xe4);
+    registers.write8(R.WY, 1);
+    registers.write8(R.WX, 7);
+    // Window map uses tile 1; row zero is color 1, row one is color 3.
+    vram.write8(0x9c00, 1);
+    for (let row = 0; row < 8; row += 1) {
+      vram.write8(0x8010 + row * 2, row === 0 ? 0xff : 0xff);
+      vram.write8(0x8011 + row * 2, row === 0 ? 0x00 : 0xff);
+    }
+
+    timing.step(456); // line zero is above WY; window row must not advance
+    timing.step(252); // line one renders with window row zero
+    expect(renderer.backgroundColorIds[160]).toBe(1);
+    timing.step(204); // enter line two
+    timing.step(252); // line two renders with window row one
+    expect(renderer.backgroundColorIds[320]).toBe(3);
   });
 
   it("requests VBlank exactly when line 144 begins", () => {
