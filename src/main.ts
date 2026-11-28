@@ -103,6 +103,7 @@ let running = false;
 let previousTime = 0;
 let cycleBudget = 0;
 let audioContext: AudioContext | null = null;
+let rtcPreviousTime = 0;
 
 function setStatus(value: string): void { status.textContent = value; }
 function drawFrame(): void {
@@ -143,7 +144,14 @@ function updateStats(): void {
 
 function frame(time: number): void {
   requestAnimationFrame(frame);
-  if (!machine || !running) { previousTime = time; return; }
+  if (!machine) { previousTime = time; rtcPreviousTime = time; return; }
+  if (rtcPreviousTime === 0) rtcPreviousTime = time;
+  const rtcSeconds = Math.floor((time - rtcPreviousTime) / 1000);
+  if (rtcSeconds > 0) {
+    machine.cartridge.tickRtc(rtcSeconds);
+    rtcPreviousTime += rtcSeconds * 1000;
+  }
+  if (!running) { previousTime = time; return; }
   if (previousTime === 0) previousTime = time;
   const elapsed = Math.min(100, time - previousTime);
   previousTime = time;
@@ -176,6 +184,7 @@ input.addEventListener("change", async () => {
     machine.renderer.clear(0);
     running = true;
     previousTime = 0;
+    rtcPreviousTime = performance.now();
     cycleBudget = 0;
     message.hidden = true;
     pauseButton.disabled = false;
@@ -237,6 +246,7 @@ resetButton.addEventListener("click", () => {
     if (save) machine.cartridge.importSave(save);
     running = true;
     previousTime = 0;
+    rtcPreviousTime = performance.now();
     cycleBudget = 0;
     pauseButton.textContent = "PAUSE";
     setStatus("MACHINE RESET · RUNNING");
