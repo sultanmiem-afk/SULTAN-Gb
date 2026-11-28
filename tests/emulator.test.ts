@@ -127,4 +127,26 @@ describe("integrated DMG emulator", () => {
     expect(machine.ppuRegisters.lcdc).toBe(0x91);
     expect(machine.ppuRegisters.read8(0xff47)).toBe(0xfc);
   });
+
+  it("executes a cartridge program that writes tile data and produces visible pixels", () => {
+    // A tiny homebrew-style ROM program: write tile 0 as color ID 1,
+    // then let the real CPU, memory bus and PPU run through a full frame.
+    const program = [
+      0x21, 0x00, 0x80, // LD HL,8000
+      0x06, 0x08,       // LD B,8
+      0x3e, 0xff,       // loop: LD A,FF
+      0x22,             // LD (HL+),A
+      0xaf,             // XOR A
+      0x22,             // LD (HL+),A
+      0x05,             // DEC B
+      0x20, 0xf8,       // JR NZ,loop
+      0x18, 0xfe,       // halt in a stable loop
+    ];
+    const machine = new DmgEmulator(makeRom(program));
+    machine.runInstructions(40);
+    machine.runFrame();
+    expect(machine.renderer.framebuffer[0]).toBe(3);
+    expect(machine.renderer.framebuffer[1]).toBe(3);
+    expect(machine.ppu.frame).toBe(1);
+  });
 });
