@@ -26,7 +26,6 @@ export class DmgPpuTiming {
   private windowLine = 0;
   private frameCount = 0;
   private mode3EndDot = TRANSFER_END_DOT;
-  private mode3SpritePenalty = 0;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -68,7 +67,7 @@ export class DmgPpuTiming {
         const complete = this.renderer.stepScanlineDot();
         if (complete) {
           if (this.mode3EndDot < 0) {
-            this.mode3EndDot = Math.max(TRANSFER_END_DOT, this.dotInLine) + this.mode3SpritePenalty;
+            this.mode3EndDot = Math.max(TRANSFER_END_DOT, this.dotInLine);
           }
           if (this.dotInLine >= this.mode3EndDot) this.finishMode3();
         }
@@ -103,7 +102,6 @@ export class DmgPpuTiming {
     this.dotInLine = 0;
     this.windowLine = 0;
     this.mode3EndDot = TRANSFER_END_DOT;
-    this.mode3SpritePenalty = 0;
     this.renderer?.abortScanline();
 
     if (enabled) {
@@ -122,7 +120,6 @@ export class DmgPpuTiming {
     if (boundary === OAM_MODE_DOTS) {
       const line = this.registers.ly;
       if (line < VISIBLE_LINES && this.renderer) {
-        this.mode3SpritePenalty = this.renderer.measureSpriteFetchPenalty(line);
         this.renderer.beginScanline(line, this.windowLine);
         // The end dot is set once the streaming pixel pipeline emits X=159.
         this.mode3EndDot = -1;
