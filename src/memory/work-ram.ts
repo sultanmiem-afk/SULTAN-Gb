@@ -1,4 +1,4 @@
-import { MemoryMappedDevice } from "./memory-device";
+import type { MemoryMappedDevice } from "./memory-device";
 
 /** DMG internal Work RAM occupies 8 KiB at C000-DFFF. */
 export const WRAM_START = 0xc000;
