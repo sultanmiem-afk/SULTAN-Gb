@@ -116,8 +116,7 @@ describe("DmgPpuTiming", () => {
     registers.write8(R.WX, 7); // Changing WX after transfer begins must not fake a fetch.
     timing.step(376);
     timing.step(456); // Line 1 uses window row zero.
-    expect(renderer.backgroundColorIds[160]).toBe(0); // framebuffer is per-line; first pixel of line 1 is checked below.
-    expect(renderer.backgroundColorIds[0]).toBe(1);
+    expect(renderer.framebuffer[160]).toBe(1);
   });
 
   it("extends Mode 3 when fine SCX scrolling adds FIFO discard work", () => {
