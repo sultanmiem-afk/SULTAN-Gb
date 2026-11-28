@@ -94,6 +94,32 @@ describe("DmgPpuTiming", () => {
     expect(renderer.backgroundColorIds[0]).toBe(3);
   });
 
+  it("does not advance the window row when the window never started on that line", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const vram = new DmgVideoRam();
+    const oam = new DmgOam();
+    const renderer = new DmgPpuScanlineRenderer(registers, vram, oam);
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+
+    registers.write8(R.LCDC, 0xf1);
+    registers.write8(R.BGP, 0xe4);
+    registers.write8(R.WY, 0);
+    registers.write8(R.WX, 167); // Window is off-screen when line 0 begins.
+    vram.write8(0x9c00, 1);
+    for (let row = 0; row < 8; row += 1) {
+      vram.write8(0x8010 + row * 2, 0xff);
+      vram.write8(0x8011 + row * 2, row === 0 ? 0x00 : 0xff);
+    }
+
+    timing.step(80); // Capture line 0's window state.
+    registers.write8(R.WX, 7); // Changing WX after transfer begins must not fake a fetch.
+    timing.step(376);
+    timing.step(456); // Line 1 uses window row zero.
+    expect(renderer.backgroundColorIds[160]).toBe(0); // framebuffer is per-line; first pixel of line 1 is checked below.
+    expect(renderer.backgroundColorIds[0]).toBe(1);
+  });
+
   it("extends Mode 3 when fine SCX scrolling adds FIFO discard work", () => {
     const registers = new DmgPpuRegisters();
     const interrupts = new DmgInterruptFlags();
