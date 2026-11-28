@@ -1,0 +1,92 @@
+name: Android APK
+# Produces an unsigned debug APK for device testing.
+
+on:
+  push:
+    branches:
+      - feature/borrow-pocket-boy-ppu-renderer
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build 360Boy Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run tests
+        run: npm test
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Build web assets
+        run: npm run build
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Install native SAF folder picker
+        run: |
+          mkdir -p android/app/src/main/java/com/sultanmiem/boy360
+          cp native/android/SafFolderPickerPlugin.java android/app/src/main/java/com/sultanmiem/boy360/SafFolderPickerPlugin.java
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/src/main/java/com/sultanmiem/boy360/MainActivity.java")
+          source = path.read_text()
+          source = source.replace(
+              "package com.sultanmiem.boy360;",
+              "package com.sultanmiem.boy360;\n\nimport android.os.Bundle;\n"
+          )
+          source = source.replace(
+              "public class MainActivity extends BridgeActivity {",
+              "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(SafFolderPickerPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
+          )
+          path.write_text(source)
+          PY
+
+      - name: Configure Android app
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          text = path.read_text()
+          text = text.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:screenOrientation="sensorLandscape"')
+          text = text.replace('<application', '<application android:usesCleartextTraffic="false"', 1)
+          path.write_text(text)
+          PY
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 360Boy-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
