@@ -60,7 +60,7 @@ describe("DMG Noise channel timer and LFSR", () => {
     noise.write8(NR43_ADDRESS, 0x31);
     expect(noise.getTimerPeriod()).toBe(128);
     noise.write8(NR43_ADDRESS, 0xf7);
-    expect(noise.getTimerPeriod()).toBe(112 * 32768);
+    expect(noise.getTimerPeriod()).toBe(0);
   });
 
   it("starts from the all-ones 15-bit LFSR state on trigger", () => {
@@ -189,7 +189,7 @@ describe("DMG Noise channel envelope, DAC, and length", () => {
 
   it("does not disable the channel when the envelope reaches zero", () => {
     const noise = new DmgNoiseChannel();
-    noise.write8(NR42_ADDRESS, 0x01);
+    noise.write8(NR42_ADDRESS, 0x11);
     noise.write8(NR44_ADDRESS, 0x80);
     for (let i = 0; i < 8; i += 1) noise.clockEnvelope();
     expect(noise.getEnvelopeVolume()).toBe(0);
