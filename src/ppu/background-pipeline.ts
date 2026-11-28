@@ -30,6 +30,7 @@ export class DmgBackgroundPixelPipeline {
   private discard = 0;
   private screenX = 0;
   private dotCount = 0;
+  private startupDelay = 0;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -57,6 +58,7 @@ export class DmgBackgroundPixelPipeline {
     this.fifo.clear();
     this.screenX = 0;
     this.dotCount = 0;
+    this.startupDelay = 5;
     this.windowStarted = false;
     const lcdc = this.registers.read8(R.LCDC);
     this.bgEnabled = (lcdc & 0x01) !== 0;
