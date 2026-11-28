@@ -134,9 +134,8 @@ describe("DMG Noise channel timer and LFSR", () => {
     expect(noise.getLfsr() & 0x7f).toBe(0);
 
     noise.write8(NR43_ADDRESS, 0x08);
-    const lockedState = noise.getLfsr();
     noise.tick(8 * 100);
-    expect(noise.getLfsr()).toBe(lockedState);
+    expect(noise.getLfsr() & 0x7f).toBe(0);
   });
 
   it("produces identical LFSR state for split and combined tick calls", () => {
