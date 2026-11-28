@@ -31,7 +31,8 @@ describe("integrated DMG emulator", () => {
   it("runs a complete visible frame to the VBlank boundary", () => {
     const machine = new DmgEmulator(makeRom(Array(0x100).fill(0x00)));
     const cycles = machine.runFrame();
-    expect(cycles).toBeGreaterThan(0);
+    expect(cycles).toBe(280_896);
+    expect(machine.cpu.totalTCycles).toBe(280_896);
     expect(machine.ppu.frame).toBe(1);
     expect(machine.ppuRegisters.ly).toBe(144);
     expect(machine.ppuRegisters.mode).toBe(1);
