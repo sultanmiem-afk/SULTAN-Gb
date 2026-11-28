@@ -96,4 +96,21 @@ export class DmgEmulator {
     for (let i = 0; i < count; i += 1) cycles += this.stepInstruction();
     return cycles;
   }
+
+  /** Run until the next VBlank edge, producing one complete visible frame. */
+  runFrame(maxInstructions = 100_000): number {
+    if (!Number.isInteger(maxInstructions) || maxInstructions < 1) {
+      throw new RangeError("Maximum frame instruction count must be a positive integer.");
+    }
+    if (!this.ppuRegisters.lcdEnabled) {
+      throw new Error("Cannot run a video frame while the LCD is disabled.");
+    }
+    const targetFrame = this.ppu.frame + 1;
+    let cycles = 0;
+    for (let instruction = 0; instruction < maxInstructions; instruction += 1) {
+      cycles += this.stepInstruction();
+      if (this.ppu.frame >= targetFrame) return cycles;
+    }
+    throw new Error(`Frame did not reach VBlank within ${maxInstructions} instructions.`);
+  }
 }
