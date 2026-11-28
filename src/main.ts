@@ -20,12 +20,12 @@ app.innerHTML = `
       <div class="library-intro">
         <span class="eyebrow">360BOY GAME LIBRARY</span>
         <h2>مكتبة ألعابك</h2>
-        <p id="folder-description">اختر مجلد الألعاب لعرض ملفاتك وتشغيلها.</p>
-        <button class="load-button" id="choose-folder" type="button">اختيار مجلد الألعاب</button>
+        <p id="folder-description">أضف مجلد ألعابك لبدء اللعب.</p>
+        <button class="load-button" id="choose-folder" type="button">+ إضافة مجلد ألعاب</button>
         <input id="folder-input" type="file" webkitdirectory directory multiple accept=".gb,.png,.jpg,.jpeg,.webp" />
-        <small>أنشئ مجلدًا باسم 360Boy Games وانقل إليه ألعاب GB. يمكن إضافة صورة غلاف باسم ملف اللعبة.</small>
+        <small>تظهر ألعاب GB الموجودة داخل المجلد هنا.</small>
       </div>
-      <div class="library-toolbar"><span class="eyebrow" id="library-count">NO GAMES FOUND</span><button id="change-folder" type="button">تغيير المجلد</button></div>
+      <div class="library-toolbar"><span class="eyebrow" id="library-count">NO GAMES FOUND</span><button id="change-folder" type="button">إضافة مجلد</button></div>
       <div class="game-grid" id="game-grid"></div>
       <p id="library-status" class="status">لم يتم اختيار مجلد بعد.</p>
     </section>
