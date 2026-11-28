@@ -41,6 +41,28 @@ describe("LR35902 CPU execution", () => {
     expect(cpu.registers.pc).toBe(0x104);
     expect(cpu.step()).toBe(4);
   });
+  it("executes DAA for addition and subtraction results", () => {
+    const { cpu } = setup([0x27,0x27]);
+    cpu.registers.a = 0x9a;
+    cpu.registers.f = 0x20;
+    expect(cpu.step()).toBe(4);
+    expect(cpu.registers.a).toBe(0x00);
+    expect(cpu.registers.f).toBe(0x90);
+    cpu.registers.a = 0x13;
+    cpu.registers.f = 0x60;
+    expect(cpu.step()).toBe(4);
+    expect(cpu.registers.a).toBe(0x0d);
+    expect(cpu.registers.f).toBe(0x40);
+  });
+
+  it("executes CP without modifying accumulator", () => {
+    const { cpu } = setup([0xfe,0x10]);
+    cpu.registers.a = 0x10;
+    expect(cpu.step()).toBe(8);
+    expect(cpu.registers.a).toBe(0x10);
+    expect(cpu.registers.f).toBe(0xc0);
+  });
+
   it("sets H/C correctly for signed SP offsets", () => {
     const { cpu } = setup([0xe8,0x08,0xf8,0xff]);
     cpu.registers.sp = 0x00f8;
