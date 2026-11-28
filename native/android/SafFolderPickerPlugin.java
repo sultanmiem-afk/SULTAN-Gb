@@ -1,0 +1,108 @@
+package com.sultanmiem.boy360;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.util.Base64;
+
+import com.getcapacitor.ActivityResult;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+
+@CapacitorPlugin(name = "SafFolderPicker")
+public class SafFolderPickerPlugin extends Plugin {
+    @PluginMethod
+    public void pickFolder(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "folderPicked");
+    }
+
+    @ActivityCallback
+    private void folderPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null
+                || result.getData().getData() == null) {
+            call.reject("لم يتم اختيار مجلد.");
+            return;
+        }
+        Uri treeUri = result.getData().getData();
+        int flags = result.getData().getFlags()
+                & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            getContext().getContentResolver().takePersistableUriPermission(treeUri, flags);
+        } catch (SecurityException ignored) { }
+
+        JSObject response = new JSObject();
+        response.put("uri", treeUri.toString());
+        String treeId = DocumentsContract.getTreeDocumentId(treeUri);
+        String folderName = treeId.contains("/") ? treeId.substring(treeId.lastIndexOf('/') + 1) : treeId;
+        response.put("name", folderName.isEmpty() ? "360Boy Games" : folderName);
+        try {
+            response.put("games", listGames(treeUri));
+            call.resolve(response);
+        } catch (Exception error) {
+            call.reject("تعذر قراءة محتويات المجلد.", error);
+        }
+    }
+
+    private JSArray listGames(Uri treeUri) throws Exception {
+        JSArray games = new JSArray();
+        String treeId = DocumentsContract.getTreeDocumentId(treeUri);
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeId);
+        String[] projection = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE
+        };
+        try (Cursor cursor = getContext().getContentResolver().query(childrenUri, projection, null, null, null)) {
+            if (cursor == null) return games;
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(1);
+                if (name == null || !name.toLowerCase().endsWith(".gb")) continue;
+                String documentId = cursor.getString(0);
+                Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
+                JSObject game = new JSObject();
+                game.put("name", name);
+                game.put("uri", fileUri.toString());
+                game.put("size", cursor.isNull(3) ? 0 : cursor.getLong(3));
+                games.put(game);
+            }
+        }
+        return games;
+    }
+
+    @PluginMethod
+    public void readGame(PluginCall call) {
+        String uriValue = call.getString("uri");
+        if (uriValue == null || !uriValue.startsWith("content://")) {
+            call.reject("مسار اللعبة غير صالح.");
+            return;
+        }
+        try (InputStream input = getContext().getContentResolver().openInputStream(Uri.parse(uriValue));
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) throw new IllegalStateException("تعذر فتح ملف اللعبة.");
+            byte[] buffer = new byte[16384];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            JSObject response = new JSObject();
+            response.put("base64", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP));
+            call.resolve(response);
+        } catch (Exception error) {
+            call.reject("تعذر قراءة ملف اللعبة.", error);
+        }
+    }
+}
