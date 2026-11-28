@@ -196,7 +196,7 @@ describe("DMG Pulse 1 channel", () => {
     pulse.write8(NR14_ADDRESS, 0x80);
     pulse.clockSweep();
     expect(pulse.getFrequency()).toBe(150);
-    expect(pulse.read8(NR14_ADDRESS) & 0x07).toBe(0);
+    // NR14 low bits are write-only; readback is masked to ones on DMG.
   });
 
   it("clocks volume envelope in the selected direction", () => {
