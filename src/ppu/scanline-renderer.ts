@@ -4,8 +4,6 @@ import { DmgBackgroundPixelPipeline } from "./background-pipeline";
 
 export const DMG_SCREEN_WIDTH = 160;
 export const DMG_SCREEN_HEIGHT = 144;
-const TILE_MAP_0 = 0x9800;
-const TILE_MAP_1 = 0x9c00;
 const TILE_DATA_UNSIGNED = 0x8000;
 const TILE_DATA_SIGNED = 0x9000;
 const OAM_START = 0xfe00;
@@ -68,20 +66,6 @@ export class DmgPpuScanlineRenderer {
 
     if ((lcdc & 0x02) === 0) return;
     this.renderSprites(line, lineOffset, lcdc);
-  }
-
-  private tilePixel(mapBase: number, pixelX: number, pixelY: number, lcdc: number): number {
-    const mapAddress = mapBase + (((pixelY >>> 3) & 31) * 32) + ((pixelX >>> 3) & 31);
-    const tileNumber = this.vram.read8(mapAddress);
-    const unsignedMode = (lcdc & 0x10) !== 0;
-    const tileAddress = unsignedMode
-      ? TILE_DATA_UNSIGNED + tileNumber * 16
-      : TILE_DATA_SIGNED + (tileNumber < 0x80 ? tileNumber : tileNumber - 0x100) * 16;
-    const rowAddress = tileAddress + ((pixelY & 7) * 2);
-    const bit = 7 - (pixelX & 7);
-    const low = (this.vram.read8(rowAddress) >>> bit) & 1;
-    const high = (this.vram.read8(rowAddress + 1) >>> bit) & 1;
-    return (high << 1) | low;
   }
 
   private renderSprites(line: number, lineOffset: number, lcdc: number): void {
