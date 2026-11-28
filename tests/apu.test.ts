@@ -47,8 +47,8 @@ describe("DMG APU composition", () => {
 
   it("ticks both pulse generators together", () => {
     const apu = new DmgApu(fallback());
-    apu.write8(0xff12, 0xf0); apu.write8(0xff13, 0xff); apu.write8(0xff14, 0x87);
-    apu.write8(0xff17, 0xf0); apu.write8(0xff18, 0xff); apu.write8(0xff19, 0x87);
+    apu.write8(0xff11, 0xc0); apu.write8(0xff12, 0xf0); apu.write8(0xff13, 0xff); apu.write8(0xff14, 0x87);
+    apu.write8(0xff16, 0xc0); apu.write8(0xff17, 0xf0); apu.write8(0xff18, 0xff); apu.write8(0xff19, 0x87);
     apu.tick(4);
     expect(apu.pulse1.sample()).toBeGreaterThan(0);
     expect(apu.pulse2.sample()).toBeGreaterThan(0);
