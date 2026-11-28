@@ -31,8 +31,12 @@ public class SafFolderPickerPlugin extends Plugin {
     }
 
     @ActivityCallback
-    private void folderPicked(PluginCall call, ActivityResult result) {
+    public void folderPicked(PluginCall call, ActivityResult result) {
         if (call == null) return;
+        if (result == null) {
+            call.reject("لم تصل نتيجة مستكشف الملفات.");
+            return;
+        }
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null
                 || result.getData().getData() == null) {
             call.reject("لم يتم اختيار مجلد.");
@@ -45,16 +49,42 @@ public class SafFolderPickerPlugin extends Plugin {
             getContext().getContentResolver().takePersistableUriPermission(treeUri, flags);
         } catch (SecurityException ignored) { }
 
-        JSObject response = new JSObject();
-        response.put("uri", treeUri.toString());
         String treeId = DocumentsContract.getTreeDocumentId(treeUri);
         String folderName = treeId.contains("/") ? treeId.substring(treeId.lastIndexOf('/') + 1) : treeId;
-        response.put("name", folderName.isEmpty() ? "360Boy Games" : folderName);
+        if (folderName.isEmpty()) folderName = "360Boy Games";
+        getContext().getSharedPreferences("360boy-library", 0).edit()
+                .putString("tree_uri", treeUri.toString())
+                .putString("folder_name", folderName)
+                .apply();
+
+        JSObject response = new JSObject();
+        response.put("uri", treeUri.toString());
+        response.put("name", folderName);
         try {
             response.put("games", listGames(treeUri));
             call.resolve(response);
         } catch (Exception error) {
             call.reject("تعذر قراءة محتويات المجلد.", error);
+        }
+    }
+
+    @PluginMethod
+    public void getSavedFolder(PluginCall call) {
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences("360boy-library", 0);
+        String savedUri = prefs.getString("tree_uri", null);
+        if (savedUri == null) {
+            call.resolve(new JSObject());
+            return;
+        }
+        Uri treeUri = Uri.parse(savedUri);
+        JSObject response = new JSObject();
+        response.put("uri", savedUri);
+        response.put("name", prefs.getString("folder_name", "360Boy Games"));
+        try {
+            response.put("games", listGames(treeUri));
+            call.resolve(response);
+        } catch (Exception error) {
+            call.reject("تعذر استعادة مجلد الألعاب المحفوظ.", error);
         }
     }
 
