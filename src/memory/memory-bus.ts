@@ -5,6 +5,8 @@ import {
 } from "./address-map";
 import type { MemoryRegion } from "./address-map";
 import type { MemoryMappedDevice } from "./memory-device";
+import { DmgPpuRegisters } from "../ppu/registers";
+import { DmgCpuOamAccess, DmgCpuVideoRamAccess } from "../ppu/cpu-memory-access";
 
 /** Public byte-level interface exposed to the CPU and other bus clients. */
 export interface MemoryBus {
@@ -54,12 +56,23 @@ function assertDeviceByte(value: number, address: number): number {
 /**
  * Routes CPU byte accesses to the device assigned to each DMG address region.
  *
- * This class handles address decoding and echo-RAM aliasing only. PPU access
- * blocking, DMA contention, CPU timing, and register semantics belong to the
- * relevant hardware devices and later integration steps.
+ * This class handles address decoding and echo-RAM aliasing. When PPU
+ * registers are supplied, CPU VRAM/OAM restrictions are applied automatically;
+ * PPU rendering continues to use the raw memory devices. DMA contention and
+ * CPU timing remain separate integration stages.
  */
 export class DmgMemoryBus implements MemoryBus {
-  constructor(private readonly devices: MemoryBusDevices) {}
+  private readonly cpuVideoRam: MemoryMappedDevice;
+  private readonly cpuOam: MemoryMappedDevice;
+
+  constructor(private readonly devices: MemoryBusDevices, ppuRegisters?: DmgPpuRegisters) {
+    this.cpuVideoRam = ppuRegisters
+      ? new DmgCpuVideoRamAccess(ppuRegisters, devices.videoRam)
+      : devices.videoRam;
+    this.cpuOam = ppuRegisters
+      ? new DmgCpuOamAccess(ppuRegisters, devices.oam)
+      : devices.oam;
+  }
 
   read8(address: number): number {
     assertValidAddress(address);
@@ -90,7 +103,7 @@ export class DmgMemoryBus implements MemoryBus {
         return { device: this.devices.cartridge, deviceAddress: address };
 
       case "video-ram":
-        return { device: this.devices.videoRam, deviceAddress: address };
+        return { device: this.cpuVideoRam, deviceAddress: address };
 
       case "work-ram":
         return { device: this.devices.workRam, deviceAddress: address };
@@ -110,7 +123,7 @@ export class DmgMemoryBus implements MemoryBus {
       }
 
       case "sprite-attribute-memory":
-        return { device: this.devices.oam, deviceAddress: address };
+        return { device: this.cpuOam, deviceAddress: address };
 
       case "unusable":
         // The device decides the eventual hardware-specific open-bus policy.
