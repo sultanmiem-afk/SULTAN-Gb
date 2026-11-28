@@ -156,7 +156,6 @@ export class DmgPpuTiming {
       if (this.isWindowVisibleOnLine(line)) this.windowLine += 1;
     }
     this.mode3EndDot = TRANSFER_END_DOT;
-    this.mode3SpritePenalty = 0;
     this.registers.setMode(0);
     this.updateStatInterruptLine();
   }
