@@ -46,6 +46,8 @@ interface CartridgeTypeInfo {
 }
 const CARTRIDGE_TYPES: Record<number, CartridgeTypeInfo> = {
   0x00: { mapper: "ROM_ONLY", ram: false, battery: false },
+  0x08: { mapper: "ROM_ONLY", ram: true, battery: false },
+  0x09: { mapper: "ROM_ONLY", ram: true, battery: true },
   0x01: { mapper: "MBC1", ram: false, battery: false },
   0x02: { mapper: "MBC1", ram: true, battery: false },
   0x03: { mapper: "MBC1", ram: true, battery: true },
@@ -100,8 +102,8 @@ export class DmgCartridge implements MemoryMappedDevice {
     if (image.length < romBanks * 0x4000) {
       throw new RangeError(`ROM image is truncated: expected at least ${romBanks * 0x4000} bytes.`);
     }
-    if (typeInfo.mapper === "ROM_ONLY" && (romBanks > 2 || ramBytes !== 0)) {
-      throw new RangeError("ROM-only cartridge type 0x00 must contain exactly two ROM banks and no RAM.");
+    if (typeInfo.mapper === "ROM_ONLY" && (romBanks > 2 || (type === 0x00 && ramBytes !== 0))) {
+      throw new RangeError("ROM-only cartridges must contain exactly two ROM banks; type 0x00 cannot declare RAM.");
     }
     if (!typeInfo.ram && ramBytes !== 0) throw new RangeError("Cartridge type does not declare external RAM.");
     if (typeInfo.ram && ramBytes === 0) throw new RangeError("Cartridge type requires external RAM but the header declares none.");
@@ -228,7 +230,7 @@ export class DmgCartridge implements MemoryMappedDevice {
   }
 
   private readExternal(offset: number): number {
-    if (!this.ramEnabled || this.ram.length === 0 && this.header.mapper !== "MBC3") return 0xff;
+    if ((this.header.mapper !== "ROM_ONLY" && !this.ramEnabled) || (this.ram.length === 0 && this.header.mapper !== "MBC3")) return 0xff;
     if (this.header.mapper === "MBC3" && this.mbc3Selection >= 0x08 && this.mbc3Selection <= 0x0c) {
       if (!this.header.hasRtc) return 0xff;
       const regs = this.rtcLatched ? this.latchedRtc : this.rtc;
@@ -241,7 +243,7 @@ export class DmgCartridge implements MemoryMappedDevice {
   }
 
   private writeExternal(offset: number, value: number): void {
-    if (!this.ramEnabled) return;
+    if (this.header.mapper !== "ROM_ONLY" && !this.ramEnabled) return;
     if (this.header.mapper === "MBC3" && this.mbc3Selection >= 0x08 && this.mbc3Selection <= 0x0c) {
       if (this.header.hasRtc) this.writeRtcRegister(this.mbc3Selection - 0x08, value);
       return;
