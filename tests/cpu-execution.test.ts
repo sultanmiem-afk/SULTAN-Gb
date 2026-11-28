@@ -41,6 +41,19 @@ describe("LR35902 CPU execution", () => {
     expect(cpu.registers.pc).toBe(0x104);
     expect(cpu.step()).toBe(4);
   });
+  it("sets H/C correctly for signed SP offsets", () => {
+    const { cpu } = setup([0xe8,0x08,0xf8,0xff]);
+    cpu.registers.sp = 0x00f8;
+    expect(cpu.step()).toBe(16);
+    expect(cpu.registers.sp).toBe(0x0100);
+    expect(cpu.registers.f).toBe(0x30);
+    cpu.registers.sp = 0x0001;
+    expect(cpu.step()).toBe(12);
+    expect(cpu.registers.hl).toBe(0x0000);
+    expect(cpu.registers.sp).toBe(0x0001);
+    expect(cpu.registers.f).toBe(0x30);
+  });
+
   it("pushes and pops register pairs", () => {
     const { cpu } = setup([0xc5,0xd1]);
     cpu.registers.sp = 0xfffe;
