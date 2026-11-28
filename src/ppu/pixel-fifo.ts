@@ -28,9 +28,11 @@ export class DmgPixelFifo {
   pushTileRow(lowByte: number, highByte: number): void {
     this.assertByte(lowByte, "low tile byte");
     this.assertByte(highByte, "high tile byte");
+    // Tile fetch is the hot path: validate the two source bytes once and
+    // append decoded pixels directly instead of re-entering push() eight times.
+    this.compactIfNeeded();
     for (let bit = 7; bit >= 0; bit -= 1) {
-      const colorId = (((highByte >>> bit) & 1) << 1) | ((lowByte >>> bit) & 1);
-      this.push(colorId);
+      this.pixels.push((((highByte >>> bit) & 1) << 1) | ((lowByte >>> bit) & 1));
     }
   }
 
