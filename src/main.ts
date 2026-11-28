@@ -305,9 +305,11 @@ function frame(time: number): void {
   }
   if (!running) { previousTime = time; return; }
   if (previousTime === 0) previousTime = time;
-  const elapsed = Math.min(100, time - previousTime);
+  const elapsed = Math.max(0, time - previousTime);
   previousTime = time;
-  cycleBudget += elapsed * 4194304 / 1000;
+  // Keep at most two frames of catch-up work. Large backlogs can otherwise
+  // monopolize the UI thread and make controls/audio appear frozen.
+  cycleBudget = Math.min(140448, cycleBudget + elapsed * 4194304 / 1000);
   let spent = 0;
   const emulationStartedAt = settings.showFps ? performance.now() : 0;
   try {
