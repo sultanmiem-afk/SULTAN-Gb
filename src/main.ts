@@ -91,6 +91,7 @@ const keyMap: Record<string, JoypadButton> = {
   z:"a", Z:"a", x:"b", X:"b", Shift:"select", Enter:"start",
 };
 let machine: DmgEmulator | null = null;
+let loadedRom: Uint8Array | null = null;
 let running = false;
 let previousTime = 0;
 let cycleBudget = 0;
@@ -163,6 +164,7 @@ input.addEventListener("change", async () => {
   if (!file) return;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
+    loadedRom = bytes;
     machine = new DmgEmulator(bytes, true);
     machine.renderer.clear(0);
     running = true;
@@ -194,10 +196,19 @@ pauseButton.addEventListener("click", () => {
   previousTime = 0;
 });
 resetButton.addEventListener("click", () => {
-  if (!machine) return;
-  const rom = machine.cartridge;
-  setStatus("RESET REQUIRES RELOADING THE ROM");
-  void rom;
+  if (!loadedRom) return;
+  try {
+    machine = new DmgEmulator(loadedRom, true);
+    running = true;
+    previousTime = 0;
+    cycleBudget = 0;
+    pauseButton.textContent = "PAUSE";
+    setStatus("MACHINE RESET · RUNNING");
+    drawFrame();
+  } catch (error) {
+    running = false;
+    setStatus("RESET ERROR: " + (error instanceof Error ? error.message : String(error)));
+  }
 });
 
 function setButton(button: JoypadButton, pressed: boolean): void {
