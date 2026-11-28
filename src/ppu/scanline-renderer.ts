@@ -85,12 +85,14 @@ export class DmgPpuScanlineRenderer {
       this.activePipeline.stallDot();
       return this.activePipeline.complete;
     }
-    const pixel = this.activePipeline.stepDot();
-    if (pixel) {
-      const offset = this.activeLine * DMG_SCREEN_WIDTH + pixel.x;
-      this.backgroundColorIds[pixel.x] = pixel.colorId;
-      let shade = this.mapShade(this.registers.read8(R.BGP), pixel.colorId);
-      const spriteShade = this.spriteShadeAt(pixel.x, pixel.colorId);
+    const packedPixel = this.activePipeline.stepDotPacked();
+    if (packedPixel >= 0) {
+      const x = packedPixel >>> 2;
+      const colorId = packedPixel & 3;
+      const offset = this.activeLine * DMG_SCREEN_WIDTH + x;
+      this.backgroundColorIds[x] = colorId;
+      let shade = this.mapShade(this.registers.read8(R.BGP), colorId);
+      const spriteShade = this.spriteShadeAt(x, colorId);
       if (spriteShade !== undefined) shade = spriteShade;
       this.framebuffer[offset] = shade;
     }
