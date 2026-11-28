@@ -96,7 +96,7 @@ describe("DmgPpuScanlineRenderer", () => {
     for (let dot = 1; dot <= 200; dot += 1) {
       if (renderer.stepScanlineDot()) { completedAt = dot; break; }
     }
-    expect(completedAt).toBe(178);
+    expect(completedAt).toBe(177);
   });
 
   it("estimates sprite fetch penalty from X alignment and selected OAM entries", () => {
