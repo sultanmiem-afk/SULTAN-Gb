@@ -38,6 +38,25 @@ describe("integrated DMG emulator", () => {
     expect(machine.interrupts.isRequested(InterruptSource.VBlank)).toBe(true);
   });
 
+  it("runs a small game-loop ROM that polls the real joypad matrix", () => {
+    const program = [
+      0x3e, 0x20,       // LD A,20: select direction buttons.
+      0xe0, 0x00,       // LDH (JOYP),A
+      0xf0, 0x00,       // loop: LDH A,(JOYP)
+      0xe6, 0x01,       // AND right-button bit
+      0x20, 0x05,       // JR NZ,loop-end when right is not pressed.
+      0x3e, 0x42,       // LD A,42
+      0xea, 0x00, 0xc0, // LD (C000),A
+      0x18, 0xf3,       // JR loop
+    ];
+    const machine = new DmgEmulator(makeRom(program));
+    machine.stepInstruction();
+    machine.stepInstruction();
+    machine.joypad.setButton("right", true);
+    machine.runInstructions(5);
+    expect(machine.memory.read8(0xc000)).toBe(0x42);
+  });
+
   it("freezes peripheral clocks in STOP and resumes on a selected joypad edge", () => {
     const machine = new DmgEmulator(makeRom([0x10, 0x00, 0x00]));
     expect(machine.stepInstruction()).toBe(4);
