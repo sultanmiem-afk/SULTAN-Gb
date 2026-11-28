@@ -114,8 +114,8 @@ export class DmgPulse1 implements MemoryMappedDevice {
     if (this.sweepTimer > 0) this.sweepTimer -= 1;
     if (this.sweepTimer !== 0) return;
 
-    this.sweepTimer = this.sweepPeriod();
-    if (!this.sweepEnabled || this.sweepPeriod() === 0) return;
+    this.sweepTimer = this.sweepPeriod() || 8;
+    if (!this.sweepEnabled) return;
 
     const next = this.calculateSweepFrequency();
     if (next > MAX_FREQUENCY) {
@@ -178,7 +178,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
     this.envelopeTimer = this.envelopePeriod();
 
     this.sweepShadowFrequency = this.frequency;
-    this.sweepTimer = this.sweepPeriod();
+    this.sweepTimer = this.sweepPeriod() || 8;
     this.sweepEnabled = this.sweepPeriod() !== 0 || this.sweepShift() !== 0;
     this.negateWasUsed = false;
     if (this.sweepShift() !== 0 && this.calculateSweepFrequency() > MAX_FREQUENCY) {
