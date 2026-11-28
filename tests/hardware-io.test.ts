@@ -6,6 +6,7 @@ import { DmgJoypad } from "../src/input/joypad";
 import { DmgPpuRegisters } from "../src/ppu/registers";
 import { DmgOamDma } from "../src/memory/dma";
 import { DmgOam } from "../src/memory/oam";
+import { DmgSerialPort } from "../src/memory/serial";
 
 describe("DMG hardware I/O wiring", () => {
   it("routes JOYP, timer, PPU and DMA registers", () => {
