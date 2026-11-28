@@ -34,6 +34,7 @@ export class DmgPulse2 implements MemoryMappedDevice {
   private firstDutyStepMuted = true;
   private envelopeVolume = 0;
   private envelopeTimer = 0;
+  private envelopeRunning = false;
 
   read8(address: number): number {
     switch (address) {
@@ -95,6 +96,8 @@ export class DmgPulse2 implements MemoryMappedDevice {
 
   /** Clock the volume envelope (frame-sequencer step 7). */
   clockEnvelope(): void {
+    if (!this.enabled || !this.envelopeRunning) return;
+
     const period = this.envelopePeriod() || 8;
     if (this.envelopeTimer > 0) this.envelopeTimer -= 1;
     if (this.envelopeTimer !== 0) return;
@@ -103,6 +106,7 @@ export class DmgPulse2 implements MemoryMappedDevice {
     const increasing = (this.nr22 & 0x08) !== 0;
     if (increasing && this.envelopeVolume < 15) this.envelopeVolume += 1;
     else if (!increasing && this.envelopeVolume > 0) this.envelopeVolume -= 1;
+    else this.envelopeRunning = false;
   }
 
   /** Current 4-bit DAC level; zero means silence. */
@@ -138,6 +142,7 @@ export class DmgPulse2 implements MemoryMappedDevice {
     this.hasTriggered = true;
     this.envelopeVolume = (this.nr22 >>> 4) & 0x0f;
     this.envelopeTimer = this.envelopePeriod() || 8;
+    this.envelopeRunning = true;
   }
 
   private updateFrequencyFromRegisters(): void {
