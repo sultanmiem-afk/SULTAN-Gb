@@ -269,10 +269,11 @@ export class DmgCpu {
   private pop16(): number { const low = this.bus.read8(this.registers.sp); this.registers.sp = (this.registers.sp + 1) & 0xffff; const high = this.bus.read8(this.registers.sp); this.registers.sp = (this.registers.sp + 1) & 0xffff; return low | (high << 8); }
   private relativeJump(offset: number): void { this.registers.pc = (this.registers.pc + offset) & 0xffff; }
   private signed(value: number): number { return value < 0x80 ? value : value - 0x100; }
-  private addSignedToSp(offset: number): number {
+  private addSignedToSp(offset: number, rawOffset: number): number {
     const sp = this.registers.sp; const result = (sp + offset) & 0xffff;
-    const xor = sp ^ offset ^ result;
-    this.registers.f = ((xor & 0x10) ? CpuFlag.H : 0) | ((xor & 0x100) ? CpuFlag.C : 0);
+    const halfCarry = ((sp & 0x0f) + (rawOffset & 0x0f)) > 0x0f;
+    const carry = ((sp & 0xff) + rawOffset) > 0xff;
+    this.registers.f = (halfCarry ? CpuFlag.H : 0) | (carry ? CpuFlag.C : 0);
     return result;
   }
   private pendingInterrupts(): number {
