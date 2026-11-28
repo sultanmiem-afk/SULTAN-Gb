@@ -90,6 +90,21 @@ describe("integrated DMG emulator", () => {
     expect(() => machine.runFrame()).toThrow(/LCD is disabled/);
   });
 
+  it("boots through an optional DMG boot ROM and maps FF50", () => {
+    const image = new Uint8Array(0x100);
+    image[0] = 0x3e;
+    image[1] = 0x42;
+    const machine = new DmgEmulator(makeRom([0x00]), true, image);
+    expect(machine.cpu.registers.pc).toBe(0);
+    expect(machine.ppuRegisters.lcdEnabled).toBe(false);
+    expect(machine.memory.read8(0x0000)).toBe(0x3e);
+    expect(machine.stepInstruction()).toBe(8);
+    expect(machine.cpu.registers.a).toBe(0x42);
+    machine.memory.write8(0xff50, 1);
+    expect(machine.memory.read8(0x0000)).toBe(0x00);
+    expect(machine.memory.read8(0xff50)).toBe(0xff);
+  });
+
   it("exposes framebuffer and cartridge metadata", () => {
     const machine = new DmgEmulator(makeRom([0x00]));
     expect(machine.renderer.framebuffer).toHaveLength(160 * 144);
