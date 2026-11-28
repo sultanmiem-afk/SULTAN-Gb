@@ -41,3 +41,11 @@ handled deliberately rather than treated as ordinary writable RAM.
 - Overlapping mappings are rejected.
 - Direct access to FF0F through this class is rejected.
 - Writes with -1, 100, 1.5, or NaN are rejected.
+
+
+## APU integration
+
+The `DmgIoRegisters` constructor accepts an optional third `audio` device.
+When supplied, it automatically maps FF10-FF3F to that device. The APU owns
+the sound-register window, including NR50-NR52 and wave RAM; unimplemented
+register holes are delegated to the APU's explicit fallback device.
