@@ -1,8 +1,8 @@
 /**
  * Nintendo Game Boy DMG memory address map.
  *
- * This module only classifies addresses. It does not read or write memory;
- * the MemoryBus will use these regions in a later step.
+ * This module classifies addresses for the Memory Bus. It does not read or
+ * write memory itself.
  */
 
 export const ADDRESS_SPACE_SIZE = 0x10000;
