@@ -26,6 +26,7 @@ export class DmgPpuTiming {
   private windowLine = 0;
   private frameCount = 0;
   private mode3EndDot = TRANSFER_END_DOT;
+  private mode3SpritePenalty = 0;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -58,6 +59,25 @@ export class DmgPpuTiming {
     let remaining = dots;
     while (remaining > 0) {
       const line = this.registers.ly;
+
+      // Mode 3 is advanced dot-by-dot so FIFO output reaches the framebuffer
+      // at the actual pixel position rather than being rendered ahead of time.
+      if (line < VISIBLE_LINES && this.registers.mode === 3 && this.renderer) {
+        this.dotInLine += 1;
+        remaining -= 1;
+        const complete = this.renderer.stepScanlineDot();
+        if (complete) {
+          if (this.mode3EndDot < 0) {
+            this.mode3EndDot = Math.max(TRANSFER_END_DOT, this.dotInLine) + this.mode3SpritePenalty;
+          }
+          if (this.dotInLine >= this.mode3EndDot) this.finishMode3();
+        }
+        if (this.dotInLine >= DOTS_PER_LINE && this.registers.mode === 3) {
+          throw new Error("PPU Mode 3 exceeded the visible scanline budget.");
+        }
+        continue;
+      }
+
       const nextBoundary =
         line >= VISIBLE_LINES
           ? DOTS_PER_LINE
@@ -71,9 +91,7 @@ export class DmgPpuTiming {
       this.dotInLine += advance;
       remaining -= advance;
 
-      if (this.dotInLine === nextBoundary) {
-        this.handleBoundary(nextBoundary);
-      }
+      if (this.dotInLine === nextBoundary) this.handleBoundary(nextBoundary);
     }
   }
 
@@ -85,6 +103,8 @@ export class DmgPpuTiming {
     this.dotInLine = 0;
     this.windowLine = 0;
     this.mode3EndDot = TRANSFER_END_DOT;
+    this.mode3SpritePenalty = 0;
+    this.renderer?.abortScanline();
 
     if (enabled) {
       this.registers.setScanline(0);
@@ -102,22 +122,16 @@ export class DmgPpuTiming {
     if (boundary === OAM_MODE_DOTS) {
       const line = this.registers.ly;
       if (line < VISIBLE_LINES && this.renderer) {
-        const backgroundDots = this.renderer.measureScanline(line, this.windowLine);
-        const spritePenalty = this.renderer.measureSpriteFetchPenalty(line);
-        // Mode 3 cannot be shorter than the DMG baseline; fine scroll and
-        // window restarts add fetch/output work on top of that baseline.
-        this.mode3EndDot = OAM_MODE_DOTS + Math.max(172, backgroundDots) + spritePenalty;
+        this.mode3SpritePenalty = this.renderer.measureSpriteFetchPenalty(line);
+        this.renderer.beginScanline(line, this.windowLine);
+        // The end dot is set once the streaming pixel pipeline emits X=159.
+        this.mode3EndDot = -1;
       } else {
         this.mode3EndDot = TRANSFER_END_DOT;
       }
       this.registers.setMode(3);
     } else if (boundary === this.mode3EndDot) {
-      const line = this.registers.ly;
-      if (line < VISIBLE_LINES && this.renderer) {
-        this.renderer.renderScanline(line, this.windowLine);
-        if (this.isWindowVisibleOnLine(line)) this.windowLine += 1;
-      }
-      this.registers.setMode(0);
+      this.finishMode3();
     } else {
       this.dotInLine = 0;
       this.mode3EndDot = TRANSFER_END_DOT;
@@ -135,6 +149,18 @@ export class DmgPpuTiming {
       }
     }
 
+    this.updateStatInterruptLine();
+  }
+
+  private finishMode3(): void {
+    const line = this.registers.ly;
+    if (line < VISIBLE_LINES && this.renderer) {
+      this.renderer.finishScanline();
+      if (this.isWindowVisibleOnLine(line)) this.windowLine += 1;
+    }
+    this.mode3EndDot = TRANSFER_END_DOT;
+    this.mode3SpritePenalty = 0;
+    this.registers.setMode(0);
     this.updateStatInterruptLine();
   }
 
