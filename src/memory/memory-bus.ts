@@ -126,6 +126,11 @@ export class DmgMemoryBus implements MemoryBus {
           device: this.devices.interruptEnable,
           deviceAddress: address,
         };
+
+      default: {
+        const exhaustiveRegion: never = region;
+        throw new Error(`Unsupported memory region: ${exhaustiveRegion}`);
+      }
     }
   }
 }
