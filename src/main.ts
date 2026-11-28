@@ -308,7 +308,10 @@ input.addEventListener("change", async () => {
     try {
       await (screen.orientation as ScreenOrientation & { lock?: (value:string)=>Promise<void> }).lock?.("landscape");
     } catch { /* some browsers only allow orientation lock in installed/fullscreen apps */ }
-    await restoreBatterySave(machine, activeSaveKey);
+    const restoreTarget = machine;
+    const restoreKey = activeSaveKey;
+    if (restoreTarget && restoreKey) await restoreBatterySave(restoreTarget, restoreKey);
+    if (machine !== restoreTarget) return;
     running = true;
     pauseButton.disabled = false;
     resetButton.disabled = false;
