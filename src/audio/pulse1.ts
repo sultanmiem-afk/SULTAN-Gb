@@ -100,6 +100,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
       if (this.timer === 0) {
         this.timer = this.periodInTCycles();
         this.dutyPosition = (this.dutyPosition + 1) & 7;
+        this.firstDutyStepMuted = false;
       }
     }
   }
