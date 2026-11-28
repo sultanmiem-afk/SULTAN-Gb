@@ -24,6 +24,7 @@ export class DmgPpuTiming {
   private statInterruptLine = false;
   private windowLine = 0;
   private frameCount = 0;
+  private mode3EndDot = TRANSFER_END_DOT;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -61,8 +62,8 @@ export class DmgPpuTiming {
           ? DOTS_PER_LINE
           : this.dotInLine < OAM_MODE_DOTS
             ? OAM_MODE_DOTS
-            : this.dotInLine < TRANSFER_END_DOT
-              ? TRANSFER_END_DOT
+            : this.dotInLine < this.mode3EndDot
+              ? this.mode3EndDot
               : DOTS_PER_LINE;
 
       const advance = Math.min(remaining, nextBoundary - this.dotInLine);
@@ -82,6 +83,7 @@ export class DmgPpuTiming {
     this.lcdWasEnabled = enabled;
     this.dotInLine = 0;
     this.windowLine = 0;
+    this.mode3EndDot = TRANSFER_END_DOT;
 
     if (enabled) {
       this.registers.setScanline(0);
@@ -97,16 +99,22 @@ export class DmgPpuTiming {
 
   private handleBoundary(boundary: number): void {
     if (boundary === OAM_MODE_DOTS) {
-      this.registers.setMode(3);
-    } else if (boundary === TRANSFER_END_DOT) {
       const line = this.registers.ly;
       if (line < VISIBLE_LINES && this.renderer) {
-        this.renderer.renderScanline(line, this.windowLine);
+        const backgroundDots = this.renderer.renderScanline(line, this.windowLine);
+        // Mode 3 cannot be shorter than the DMG baseline; fine scroll and
+        // window restarts add fetch/output work on top of that baseline.
+        this.mode3EndDot = OAM_MODE_DOTS + Math.max(172, backgroundDots);
         if (this.isWindowVisibleOnLine(line)) this.windowLine += 1;
+      } else {
+        this.mode3EndDot = TRANSFER_END_DOT;
       }
+      this.registers.setMode(3);
+    } else if (boundary === this.mode3EndDot) {
       this.registers.setMode(0);
     } else {
       this.dotInLine = 0;
+      this.mode3EndDot = TRANSFER_END_DOT;
       const nextLine = (this.registers.ly + 1) % TOTAL_LINES;
       this.registers.setScanline(nextLine);
 
