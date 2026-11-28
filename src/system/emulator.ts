@@ -60,7 +60,7 @@ export class DmgEmulator {
     }
 
     let memory: DmgMemoryBus;
-    this.dma = new DmgOamDma({ read8: address => memory.read8(address) }, this.oam);
+    this.dma = new DmgOamDma({ read8: address => memory.read8ForDma(address) }, this.oam);
     const io = createDmgHardwareIo({
       fallback: { read8: () => 0xff, write8: () => {} },
       timer: this.timer, joypad: this.joypad, ppu: this.ppuRegisters,
