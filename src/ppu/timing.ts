@@ -101,7 +101,7 @@ export class DmgPpuTiming {
     if (boundary === OAM_MODE_DOTS) {
       const line = this.registers.ly;
       if (line < VISIBLE_LINES && this.renderer) {
-        const backgroundDots = this.renderer.renderScanline(line, this.windowLine);
+        const backgroundDots = this.renderer.measureScanline(line, this.windowLine);
         // Mode 3 cannot be shorter than the DMG baseline; fine scroll and
         // window restarts add fetch/output work on top of that baseline.
         this.mode3EndDot = OAM_MODE_DOTS + Math.max(172, backgroundDots);
