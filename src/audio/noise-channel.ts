@@ -27,6 +27,7 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
   private lfsr = MAX_LFSR;
   private envelopeVolume = 0;
   private envelopeTimer = 0;
+  private envelopeRunning = false;
 
   read8(address: number): number {
     switch (address) {
@@ -87,7 +88,7 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
 
   /** Clock the volume envelope (frame-sequencer step 7). */
   clockEnvelope(): void {
-    if (!this.enabled) return;
+    if (!this.enabled || !this.envelopeRunning) return;
 
     const period = this.envelopePeriod() || 8;
     if (this.envelopeTimer > 0) this.envelopeTimer -= 1;
@@ -97,6 +98,7 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
     const increasing = (this.nr42 & 0x08) !== 0;
     if (increasing && this.envelopeVolume < 15) this.envelopeVolume += 1;
     else if (!increasing && this.envelopeVolume > 0) this.envelopeVolume -= 1;
+    else this.envelopeRunning = false;
   }
 
   /** Current 4-bit digital DAC level; zero means silence. */
@@ -134,6 +136,7 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
     this.timer = this.periodInTCycles();
     this.envelopeVolume = (this.nr42 >>> 4) & 0x0f;
     this.envelopeTimer = this.envelopePeriod() || 8;
+    this.envelopeRunning = true;
   }
 
   private clockLfsr(): void {
