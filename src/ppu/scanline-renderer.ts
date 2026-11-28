@@ -37,6 +37,9 @@ export class DmgPpuScanlineRenderer {
   private activePipeline?: DmgBackgroundPixelPipeline;
   private activeLine = -1;
   private activeSprites: PreparedSpritePixelRow[] = [];
+  private spriteStalls: Array<{ x: number; dots: number }> = [];
+  private nextSpriteStall = 0;
+  private spriteStallRemaining = 0;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -57,12 +60,31 @@ export class DmgPpuScanlineRenderer {
     this.activePipeline = pipeline;
     this.activeLine = line;
     this.activeSprites = this.prepareSpritePixels(line, this.registers.read8(R.LCDC));
+    const scx = this.registers.read8(R.SCX);
+    this.spriteStalls = this.activeSprites
+      .filter(sprite => sprite.x >= -7 && sprite.x < DMG_SCREEN_WIDTH)
+      .map(sprite => ({ x: Math.max(0, sprite.x), dots: 11 - Math.min(5, (sprite.x + scx) & 7) }));
+    this.nextSpriteStall = 0;
+    this.spriteStallRemaining = 0;
     this.preparedBackground = undefined;
   }
 
   /** Advance one PPU dot; pixels enter the framebuffer as the FIFO emits them. */
   stepScanlineDot(): boolean {
     if (!this.activePipeline) return true;
+    if (this.spriteStallRemaining > 0) {
+      this.activePipeline.stallDot();
+      this.spriteStallRemaining -= 1;
+      return this.activePipeline.complete;
+    }
+    const nextStall = this.spriteStalls[this.nextSpriteStall];
+    if (nextStall && this.activePipeline.spriteFetchReady &&
+      this.activePipeline.emittedPixels >= nextStall.x) {
+      this.nextSpriteStall += 1;
+      this.spriteStallRemaining = nextStall.dots - 1;
+      this.activePipeline.stallDot();
+      return this.activePipeline.complete;
+    }
     const pixel = this.activePipeline.stepDot();
     if (pixel) {
       const offset = this.activeLine * DMG_SCREEN_WIDTH + pixel.x;
@@ -82,12 +104,18 @@ export class DmgPpuScanlineRenderer {
     this.activePipeline = undefined;
     this.activeLine = -1;
     this.activeSprites = [];
+    this.spriteStalls = [];
+    this.nextSpriteStall = 0;
+    this.spriteStallRemaining = 0;
   }
 
   abortScanline(): void {
     this.activePipeline = undefined;
     this.activeLine = -1;
     this.activeSprites = [];
+    this.spriteStalls = [];
+    this.nextSpriteStall = 0;
+    this.spriteStallRemaining = 0;
     this.preparedBackground = undefined;
   }
 
