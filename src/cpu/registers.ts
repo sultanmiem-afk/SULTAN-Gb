@@ -23,13 +23,13 @@ export class DmgCpuRegisters {
   get l(): number { return this.lValue; } set l(v: number) { this.lValue = this.byte(v); }
 
   get af(): number { return (this.a << 8) | this.f; }
-  set af(v: number) { this.assertWord(v); this.a = v >>> 8; this.f = v; }
+  set af(v: number) { this.assertWord(v); this.a = (v >>> 8) & 0xff; this.f = v & 0xff; }
   get bc(): number { return (this.b << 8) | this.c; }
-  set bc(v: number) { this.assertWord(v); this.b = v >>> 8; this.c = v; }
+  set bc(v: number) { this.assertWord(v); this.b = (v >>> 8) & 0xff; this.c = v & 0xff; }
   get de(): number { return (this.d << 8) | this.e; }
-  set de(v: number) { this.assertWord(v); this.d = v >>> 8; this.e = v; }
+  set de(v: number) { this.assertWord(v); this.d = (v >>> 8) & 0xff; this.e = v & 0xff; }
   get hl(): number { return (this.h << 8) | this.l; }
-  set hl(v: number) { this.assertWord(v); this.h = v >>> 8; this.l = v; }
+  set hl(v: number) { this.assertWord(v); this.h = (v >>> 8) & 0xff; this.l = v & 0xff; }
 
   getFlag(flag: number): boolean { return (this.f & flag) !== 0; }
   setFlag(flag: number, enabled: boolean): void {
