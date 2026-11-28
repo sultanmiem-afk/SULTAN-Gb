@@ -75,7 +75,7 @@ describe("LR35902 interrupt, HALT and STOP behavior", () => {
 
   it("wakes from STOP on an enabled pending interrupt", () => {
     const { cpu, flags, enable } = setup([0x10, 0x00, 0x00]);
-    enable.write8(0xffff, 1);
+    enable.write8(0xffff, 0x10);
     expect(cpu.step()).toBe(4);
     expect(cpu.stopped).toBe(true);
     flags.request(InterruptSource.Joypad);
