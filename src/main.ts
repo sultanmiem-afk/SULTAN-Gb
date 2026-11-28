@@ -158,8 +158,9 @@ function loadSettings(): EmulatorSettings {
   catch { return { ...defaultSettings }; }
 }
 let settings = loadSettings();
-let fpsFrames = 0;
+let displayRefreshFrames = 0;
 let fpsStartedAt = 0;
+let fpsPreviousPpuFrame = 0;
 let rtcPreviousTime = 0;
 let activeSaveKey: string | null = null;
 let autosaveFrame = 0;
@@ -275,11 +276,21 @@ function updateStats(): void {
 function frame(time: number): void {
   requestAnimationFrame(frame);
   if (settings.showFps) {
-    fpsFrames += 1;
-    if (!fpsStartedAt) fpsStartedAt = time;
+    displayRefreshFrames += 1;
+    if (!fpsStartedAt) {
+      fpsStartedAt = time;
+      fpsPreviousPpuFrame = machine?.ppu.frame ?? 0;
+    }
     if (time - fpsStartedAt >= 1000) {
-      document.querySelector("#fps-counter")!.textContent = "FPS " + Math.round(fpsFrames * 1000 / (time - fpsStartedAt));
-      fpsFrames = 0; fpsStartedAt = time;
+      const elapsed = time - fpsStartedAt;
+      const displayFps = Math.round(displayRefreshFrames * 1000 / elapsed);
+      const emulationFps = machine
+        ? Math.round((machine.ppu.frame - fpsPreviousPpuFrame) * 1000 / elapsed * 10) / 10
+        : 0;
+      fpsCounter.textContent = "EMU " + emulationFps.toFixed(1) + " FPS · DISPLAY " + displayFps + " FPS";
+      displayRefreshFrames = 0;
+      fpsStartedAt = time;
+      fpsPreviousPpuFrame = machine?.ppu.frame ?? 0;
     }
   }
   if (!machine) { previousTime = time; rtcPreviousTime = time; return; }
@@ -296,7 +307,7 @@ function frame(time: number): void {
   cycleBudget += elapsed * 4194304 / 1000;
   let spent = 0;
   try {
-    while (cycleBudget >= 4 && spent < 100000) {
+    while (cycleBudget >= 4 && spent < 150000) {
       const cycles = machine.stepInstruction();
       if (cycles === 0) {
         // STOP suspends the DMG oscillator. Avoid a zero-cycle animation-loop
@@ -359,7 +370,7 @@ document.querySelector("#settings-done")!.addEventListener("click", closeSetting
 settingsOverlay.addEventListener("click", event => { if (event.target === settingsOverlay) closeSettings(); });
 audioToggle.addEventListener("change", () => { settings.audioEnabled = audioToggle.checked; applySettings(); });
 volumeInput.addEventListener("input", () => { settings.volume = Number(volumeInput.value); applySettings(); });
-fpsToggle.addEventListener("change", () => { settings.showFps = fpsToggle.checked; fpsFrames = 0; fpsStartedAt = 0; applySettings(); });
+fpsToggle.addEventListener("change", () => { settings.showFps = fpsToggle.checked; displayRefreshFrames = 0; fpsStartedAt = 0; fpsPreviousPpuFrame = machine?.ppu.frame ?? 0; applySettings(); });
 filterToggle.addEventListener("change", () => { settings.colorFilter = filterToggle.checked; applySettings(); });
 opacityInput.addEventListener("input", () => { settings.controlsOpacity = Number(opacityInput.value); applySettings(); });
 applySettings();
