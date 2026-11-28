@@ -39,6 +39,7 @@ export class DmgApu implements MemoryMappedDevice {
   private nr51 = 0;
   private samplePhase = 0;
   private samples: number[] = [];
+  private readonly mixedSample = { left: 0, right: 0 };
 
   constructor(private readonly unimplemented: MemoryMappedDevice, options: DmgApuOptions = {}) {
     this.sampleRate = options.sampleRate ?? 44_100;
@@ -65,8 +66,9 @@ export class DmgApu implements MemoryMappedDevice {
       this.samplePhase += this.sampleRate;
       if (this.samplePhase >= APU_CLOCK_HZ) {
         this.samplePhase -= APU_CLOCK_HZ;
-        const sample = this.powered ? this.mixer.mix(this.nr50, this.nr51) : { left: 0, right: 0 };
-        this.samples.push(sample.left, sample.right);
+        if (this.powered) this.mixer.mixInto(this.nr50, this.nr51, this.mixedSample);
+        else { this.mixedSample.left = 0; this.mixedSample.right = 0; }
+        this.samples.push(this.mixedSample.left, this.mixedSample.right);
       }
     }
   }

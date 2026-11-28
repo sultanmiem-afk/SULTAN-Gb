@@ -24,26 +24,50 @@ export class DmgApuMixer {
     this.hpfCoefficient = Math.pow(0.999958, 4_194_304 / sampleRate);
   }
 
-  mix(nr50: number, nr51: number): StereoSample {
-    const ch = [this.channels.pulse1, this.channels.pulse2, this.channels.wave, this.channels.noise];
-    const dacs = ch.map(channel => channel.isDacEnabled());
-    // With every DAC disconnected the analog mixer is disconnected too.
-    // Its capacitors retain their previous charge until the DACs reconnect.
-    if (!dacs.some(Boolean)) return { left: 0, right: 0 };
-    const sources = ch.map((channel, i) => dacs[i] ? 1 - (2 * channel.sample()) / 15 : 0);
+  /** Mix into a caller-owned object to avoid per-sample temporary arrays/objects. */
+  mixInto(nr50: number, nr51: number, output: { left: number; right: number }): void {
+    const p1 = this.channels.pulse1;
+    const p2 = this.channels.pulse2;
+    const wave = this.channels.wave;
+    const noise = this.channels.noise;
+    const p1Dac = p1.isDacEnabled();
+    const p2Dac = p2.isDacEnabled();
+    const waveDac = wave.isDacEnabled();
+    const noiseDac = noise.isDacEnabled();
+    if (!p1Dac && !p2Dac && !waveDac && !noiseDac) {
+      output.left = 0;
+      output.right = 0;
+      return;
+    }
+
+    const s1 = p1Dac ? 1 - (2 * p1.sample()) / 15 : 0;
+    const s2 = p2Dac ? 1 - (2 * p2.sample()) / 15 : 0;
+    const s3 = waveDac ? 1 - (2 * wave.sample()) / 15 : 0;
+    const s4 = noiseDac ? 1 - (2 * noise.sample()) / 15 : 0;
     let left = 0;
     let right = 0;
-    for (let i = 0; i < 4; i += 1) {
-      if ((nr51 & (1 << (i + 4))) !== 0) left += sources[i];
-      if ((nr51 & (1 << i)) !== 0) right += sources[i];
-    }
+    if ((nr51 & 0x10) !== 0) left += s1;
+    if ((nr51 & 0x20) !== 0) left += s2;
+    if ((nr51 & 0x40) !== 0) left += s3;
+    if ((nr51 & 0x80) !== 0) left += s4;
+    if ((nr51 & 0x01) !== 0) right += s1;
+    if ((nr51 & 0x02) !== 0) right += s2;
+    if ((nr51 & 0x04) !== 0) right += s3;
+    if ((nr51 & 0x08) !== 0) right += s4;
     left = (left / 4) * ((((nr50 >>> 4) & 7) + 1) / 8);
     right = (right / 4) * (((nr50 & 7) + 1) / 8);
     const outLeft = left - this.leftCapacitor;
     const outRight = right - this.rightCapacitor;
     this.leftCapacitor = left - outLeft * this.hpfCoefficient;
     this.rightCapacitor = right - outRight * this.hpfCoefficient;
-    return { left: outLeft, right: outRight };
+    output.left = outLeft;
+    output.right = outRight;
+  }
+
+  mix(nr50: number, nr51: number): StereoSample {
+    const output = { left: 0, right: 0 };
+    this.mixInto(nr50, nr51, output);
+    return output;
   }
 
   reset(): void {

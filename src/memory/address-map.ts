@@ -119,18 +119,20 @@ export function assertValidAddress(address: number): void {
 /** Return the hardware region containing a 16-bit address. */
 export function getMemoryRegion(address: number): MemoryRegion {
   assertValidAddress(address);
-
-  // Ten fixed ranges are small; a linear lookup keeps this map transparent.
-  const range = ADDRESS_MAP.find(
-    ({ start, end }) => address >= start && address <= end,
-  );
-
-  if (!range) {
-    // ADDRESS_MAP is intended to cover the complete 16-bit address space.
-    throw new Error(`Address map has no region for 0x${address.toString(16)}.`);
-  }
-
-  return range.region;
+  // The address map is fixed. Direct range checks avoid a linear Array.find
+  // and callback invocation on every CPU memory access.
+  if (address <= 0x7fff) return "cartridge-rom";
+  if (address <= 0x9fff) return "video-ram";
+  if (address <= 0xbfff) return "cartridge-ram";
+  if (address <= 0xdfff) return "work-ram";
+  if (address <= 0xfdff) return "echo-ram";
+  if (address <= 0xfe9f) return "sprite-attribute-memory";
+  if (address <= 0xfeff) return "unusable";
+  if (address <= 0xff0e) return "io-registers";
+  if (address === 0xff0f) return "interrupt-flags";
+  if (address <= 0xff7f) return "io-registers";
+  if (address <= 0xfffe) return "high-ram";
+  return "interrupt-enable";
 }
 
 /**

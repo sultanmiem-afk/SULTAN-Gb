@@ -1,8 +1,4 @@
-import {
-  assertValidAddress,
-  getEchoSourceAddress,
-  getMemoryRegion,
-} from "./address-map";
+import { getMemoryRegion } from "./address-map";
 import type { MemoryRegion } from "./address-map";
 import type { MemoryMappedDevice } from "./memory-device";
 import { DmgPpuRegisters } from "../ppu/registers";
@@ -75,89 +71,43 @@ export class DmgMemoryBus implements MemoryBus {
   }
 
   read8(address: number): number {
-    assertValidAddress(address);
-
     const region = getMemoryRegion(address);
-    const { device, deviceAddress } = this.resolveDevice(region, address);
-
+    const device = this.resolveDevice(region);
+    const deviceAddress = region === "echo-ram" ? address - 0x2000 : address;
     return assertDeviceByte(device.read8(deviceAddress), address);
   }
 
   /** DMA reads bypass CPU-only PPU access gates while retaining address decoding. */
   read8ForDma(address: number): number {
-    assertValidAddress(address);
     const region = getMemoryRegion(address);
-    const resolved = this.resolveDevice(region, address);
     const device = region === "video-ram" ? this.devices.videoRam
       : region === "sprite-attribute-memory" ? this.devices.oam
-      : resolved.device;
-    return assertDeviceByte(device.read8(resolved.deviceAddress), address);
+      : this.resolveDevice(region);
+    const deviceAddress = region === "echo-ram" ? address - 0x2000 : address;
+    return assertDeviceByte(device.read8(deviceAddress), address);
   }
 
   write8(address: number, value: number): void {
-    assertValidAddress(address);
     assertValidByte(value);
-
     const region = getMemoryRegion(address);
-    const { device, deviceAddress } = this.resolveDevice(region, address);
-
+    const device = this.resolveDevice(region);
+    const deviceAddress = region === "echo-ram" ? address - 0x2000 : address;
     device.write8(deviceAddress, value);
   }
 
-  private resolveDevice(
-    region: MemoryRegion,
-    address: number,
-  ): { readonly device: MemoryMappedDevice; readonly deviceAddress: number } {
+  private resolveDevice(region: MemoryRegion): MemoryMappedDevice {
     switch (region) {
       case "cartridge-rom":
-      case "cartridge-ram":
-        return { device: this.devices.cartridge, deviceAddress: address };
-
-      case "video-ram":
-        return { device: this.cpuVideoRam, deviceAddress: address };
-
+      case "cartridge-ram": return this.devices.cartridge;
+      case "video-ram": return this.cpuVideoRam;
       case "work-ram":
-        return { device: this.devices.workRam, deviceAddress: address };
-
-      case "echo-ram": {
-        const sourceAddress = getEchoSourceAddress(address);
-        if (sourceAddress === null) {
-          throw new Error(
-            `Echo RAM address 0x${address.toString(16)} has no WRAM source.`,
-          );
-        }
-
-        return {
-          device: this.devices.workRam,
-          deviceAddress: sourceAddress,
-        };
-      }
-
-      case "sprite-attribute-memory":
-        return { device: this.cpuOam, deviceAddress: address };
-
-      case "unusable":
-        // The device decides the eventual hardware-specific open-bus policy.
-        return { device: this.devices.unusable, deviceAddress: address };
-
-      case "io-registers":
-        return { device: this.devices.io, deviceAddress: address };
-
-      case "interrupt-flags":
-        return {
-          device: this.devices.interruptFlags,
-          deviceAddress: address,
-        };
-
-      case "high-ram":
-        return { device: this.devices.highRam, deviceAddress: address };
-
-      case "interrupt-enable":
-        return {
-          device: this.devices.interruptEnable,
-          deviceAddress: address,
-        };
-
+      case "echo-ram": return this.devices.workRam;
+      case "sprite-attribute-memory": return this.cpuOam;
+      case "unusable": return this.devices.unusable;
+      case "io-registers": return this.devices.io;
+      case "interrupt-flags": return this.devices.interruptFlags;
+      case "high-ram": return this.devices.highRam;
+      case "interrupt-enable": return this.devices.interruptEnable;
       default: {
         const exhaustiveRegion: never = region;
         throw new Error(`Unsupported memory region: ${exhaustiveRegion}`);

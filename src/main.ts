@@ -127,7 +127,7 @@ app.innerHTML = `
 `;
 
 const canvas = document.querySelector<HTMLCanvasElement>("#display")!;
-const context = canvas.getContext("2d", { alpha: false })!;
+const context = canvas.getContext("2d", { alpha: false, desynchronized: true })!;
 const image = context.createImageData(160, 144);
 const message = document.querySelector<HTMLDivElement>("#screen-message")!;
 const status = document.querySelector<HTMLParagraphElement>("#status")!;
@@ -161,6 +161,7 @@ let settings = loadSettings();
 let displayRefreshFrames = 0;
 let fpsStartedAt = 0;
 let fpsPreviousPpuFrame = 0;
+let emulationWorkMsWindow = 0;
 let rtcPreviousTime = 0;
 let activeSaveKey: string | null = null;
 let autosaveFrame = 0;
@@ -284,10 +285,12 @@ function frame(time: number): void {
     if (time - fpsStartedAt >= 1000) {
       const elapsed = time - fpsStartedAt;
       const displayFps = Math.round(displayRefreshFrames * 1000 / elapsed);
+      const cpuLoad = Math.min(100, emulationWorkMsWindow / elapsed * 100);
       const emulationFps = machine
         ? Math.round((machine.ppu.frame - fpsPreviousPpuFrame) * 1000 / elapsed * 10) / 10
         : 0;
-      fpsCounter.textContent = "EMU " + emulationFps.toFixed(1) + " FPS · DISPLAY " + displayFps + " FPS";
+      fpsCounter.textContent = "EMU " + emulationFps.toFixed(1) + " FPS · DISPLAY " + displayFps + " FPS · CPU " + cpuLoad.toFixed(0) + "%";
+      emulationWorkMsWindow = 0;
       displayRefreshFrames = 0;
       fpsStartedAt = time;
       fpsPreviousPpuFrame = machine?.ppu.frame ?? 0;
@@ -306,6 +309,7 @@ function frame(time: number): void {
   previousTime = time;
   cycleBudget += elapsed * 4194304 / 1000;
   let spent = 0;
+  const emulationStartedAt = settings.showFps ? performance.now() : 0;
   try {
     while (cycleBudget >= 4 && spent < 150000) {
       const cycles = machine.stepInstruction();
@@ -319,6 +323,7 @@ function frame(time: number): void {
       cycleBudget -= cycles;
       spent += cycles;
     }
+    if (settings.showFps) emulationWorkMsWindow += performance.now() - emulationStartedAt;
     // The emulator produces ~59.7 frames/sec; avoid converting and uploading
     // the same 160x144 framebuffer on every display refresh between PPU frames.
     if (machine.ppu.frame !== lastDrawnPpuFrame) {
@@ -370,7 +375,7 @@ document.querySelector("#settings-done")!.addEventListener("click", closeSetting
 settingsOverlay.addEventListener("click", event => { if (event.target === settingsOverlay) closeSettings(); });
 audioToggle.addEventListener("change", () => { settings.audioEnabled = audioToggle.checked; applySettings(); });
 volumeInput.addEventListener("input", () => { settings.volume = Number(volumeInput.value); applySettings(); });
-fpsToggle.addEventListener("change", () => { settings.showFps = fpsToggle.checked; displayRefreshFrames = 0; fpsStartedAt = 0; fpsPreviousPpuFrame = machine?.ppu.frame ?? 0; applySettings(); });
+fpsToggle.addEventListener("change", () => { settings.showFps = fpsToggle.checked; displayRefreshFrames = 0; fpsStartedAt = 0; fpsPreviousPpuFrame = machine?.ppu.frame ?? 0; emulationWorkMsWindow = 0; applySettings(); });
 filterToggle.addEventListener("change", () => { settings.colorFilter = filterToggle.checked; applySettings(); });
 opacityInput.addEventListener("input", () => { settings.controlsOpacity = Number(opacityInput.value); applySettings(); });
 applySettings();
