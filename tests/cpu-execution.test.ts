@@ -22,6 +22,7 @@ describe("LR35902 CPU execution", () => {
     expect(cpu.step()).toBe(8);
     expect(cpu.step()).toBe(8);
     expect(cpu.step()).toBe(4);
+    expect(cpu.step()).toBe(4);
     expect(cpu.registers.a).toBe(0x10);
     expect(cpu.registers.b).toBe(0x10);
   });
@@ -35,6 +36,7 @@ describe("LR35902 CPU execution", () => {
   });
   it("executes relative conditional branches", () => {
     const { cpu } = setup([0x20,0x02,0x3e,0x44,0x00]);
+    cpu.registers.f = 0;
     expect(cpu.step()).toBe(12);
     expect(cpu.registers.pc).toBe(0x104);
     expect(cpu.step()).toBe(4);
