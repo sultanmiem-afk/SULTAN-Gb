@@ -112,7 +112,7 @@ app.innerHTML = `
         <div class="settings-section">
           <h3>الأداء والشاشة</h3>
           <label class="setting-row"><span>عرض FPS</span><input id="setting-fps" type="checkbox"></label>
-          <label class="setting-row"><span>فلتر ألوان Game Boy</span><input id="setting-filter" type="checkbox" checked></label>
+          <label class="setting-row"><span>عكس ألوان الشاشة</span><input id="setting-filter" type="checkbox" checked></label>
         </div>
         <div class="settings-section">
           <h3>التحكم</h3>
@@ -152,7 +152,7 @@ let cycleBudget = 0;
 let audioContext: AudioContext | null = null;
 let audioGain: GainNode | null = null;
 type EmulatorSettings = { audioEnabled: boolean; volume: number; showFps: boolean; colorFilter: boolean; controlsOpacity: number };
-const defaultSettings: EmulatorSettings = { audioEnabled: true, volume: 70, showFps: false, colorFilter: true, controlsOpacity: 85 };
+const defaultSettings: EmulatorSettings = { audioEnabled: true, volume: 70, showFps: false, colorFilter: false, controlsOpacity: 85 };
 function loadSettings(): EmulatorSettings {
   try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem("360boy-settings") || "{}") }; }
   catch { return { ...defaultSettings }; }
@@ -221,7 +221,7 @@ function drawFrame(): void {
   if (!machine) return;
   const pixels = machine.renderer.framebuffer;
   for (let i = 0; i < pixels.length; i += 1) {
-    const color = colors[settings.colorFilter ? (pixels[i] & 3) : (3 - (pixels[i] & 3))];
+    const color = colors[settings.colorFilter ? (3 - (pixels[i] & 3)) : (pixels[i] & 3)];
     const offset = i * 4;
     image.data[offset] = color[0];
     image.data[offset + 1] = color[1];
