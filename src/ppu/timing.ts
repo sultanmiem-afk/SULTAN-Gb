@@ -11,13 +11,13 @@ const TOTAL_LINES = 154;
 /**
  * DMG LCD timing core.
  *
- * Advances in PPU dots (one dot per 4.194304 MHz clock). The renderer is
- * attached at the Mode-3/Mode-0 boundary so visible scanlines are produced
- * by the same PPU clock that controls LCD modes and interrupts.
+ * Advances in PPU dots (one dot per 4.194304 MHz clock). The renderer's
+ * BG/window fetcher, FIFO output, and modeled sprite stalls are clocked from
+ * the live Mode-3 loop that also controls LCD modes and interrupts.
  *
- * Mode 3 uses the 172-dot baseline, streamed BG/window fetch work, and
- * alignment-based sprite-fetch stalls. Exact bus arbitration and
- * mid-scanline register effects remain accuracy work.
+ * Fine SCX discard, window restarts, and sprite stalls extend Mode 3 from
+ * actual pipeline work. Sub-dot CPU bus timing and mid-scanline register
+ * effects still require further hardware-accuracy work.
  */
 export class DmgPpuTiming {
   private dotInLine = 0;
