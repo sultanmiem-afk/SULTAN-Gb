@@ -18,9 +18,20 @@ describe("integrated DMG emulator", () => {
     expect(machine.cpu.totalTCycles).toBe(28);
   });
 
+  it("advances the serial port from CPU T-cycles", () => {
+    const machine = new DmgEmulator(makeRom(Array(1024).fill(0x00)));
+    machine.serial.write8(0xff01, 0xa5);
+    machine.serial.write8(0xff02, 0x81);
+    machine.runInstructions(1024);
+    expect(machine.serial.isTransferring).toBe(false);
+    expect(machine.interrupts.isRequested(3)).toBe(true);
+  });
+
   it("exposes framebuffer and cartridge metadata", () => {
     const machine = new DmgEmulator(makeRom([0x00]));
     expect(machine.renderer.framebuffer).toHaveLength(160 * 144);
     expect(machine.cartridge.header.mapper).toBe("ROM_ONLY");
+    expect(machine.ppuRegisters.lcdc).toBe(0x91);
+    expect(machine.ppuRegisters.read8(0xff47)).toBe(0xfc);
   });
 });
