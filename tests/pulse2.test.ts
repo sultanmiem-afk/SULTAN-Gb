@@ -162,7 +162,7 @@ describe("DMG Pulse 2 channel", () => {
 
   it("clocks the volume envelope upward", () => {
     const pulse = new DmgPulse2();
-    pulse.write8(NR21_ADDRESS, 0x80);
+    pulse.write8(NR21_ADDRESS, 0xc0);
     pulse.write8(NR22_ADDRESS, 0x99);
     pulse.write8(NR24_ADDRESS, 0x80);
     pulse.tick(4);
@@ -172,7 +172,7 @@ describe("DMG Pulse 2 channel", () => {
 
   it("clocks the volume envelope downward", () => {
     const pulse = new DmgPulse2();
-    pulse.write8(NR21_ADDRESS, 0x80);
+    pulse.write8(NR21_ADDRESS, 0xc0);
     pulse.write8(NR22_ADDRESS, 0xa1);
     pulse.write8(NR24_ADDRESS, 0x80);
     pulse.tick(4);
