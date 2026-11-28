@@ -131,6 +131,23 @@ describe("DMG Pulse 2 channel", () => {
     }
   });
 
+
+  it("preserves the low two frequency-timer phase bits on retrigger", () => {
+    const pulse = new DmgPulse2();
+    pulse.write8(NR21_ADDRESS, 0x00); // duty 00: step 7 high, step 0 low
+    pulse.write8(NR22_ADDRESS, 0xf0);
+    pulse.write8(NR23_ADDRESS, 0xff);
+    pulse.write8(NR24_ADDRESS, 0x87);
+    pulse.tick(4 * 7);
+    expect(pulse.sample()).toBe(15);
+    pulse.tick(2);
+    pulse.write8(NR24_ADDRESS, 0x80);
+    pulse.tick(4);
+    expect(pulse.sample()).toBe(15);
+    pulse.tick(2);
+    expect(pulse.sample()).toBe(0);
+  });
+
   it("decrements and expires enabled length", () => {
     const pulse = new DmgPulse2();
     pulse.write8(NR21_ADDRESS, 0x3f);
