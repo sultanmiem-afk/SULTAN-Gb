@@ -84,7 +84,9 @@ const message = document.querySelector<HTMLDivElement>("#screen-message")!;
 const status = document.querySelector<HTMLParagraphElement>("#status")!;
 const input = document.querySelector<HTMLInputElement>("#rom-input")!;
 const pauseButton = document.querySelector<HTMLButtonElement>("#pause-button")!;
-const resetButton = document.querySelector<HTMLButtonElement>("#reset-button")!;\nconst saveButton = document.querySelector<HTMLButtonElement>("#save-button")!;\nconst saveInput = document.querySelector<HTMLInputElement>("#save-input")!;
+const resetButton = document.querySelector<HTMLButtonElement>("#reset-button")!;
+const saveButton = document.querySelector<HTMLButtonElement>("#save-button")!;
+const saveInput = document.querySelector<HTMLInputElement>("#save-input")!;
 const colors = [[15,56,15],[48,98,48],[139,172,15],[155,188,15]];
 const keyMap: Record<string, JoypadButton> = {
   ArrowRight:"right", ArrowLeft:"left", ArrowUp:"up", ArrowDown:"down",
@@ -172,7 +174,8 @@ input.addEventListener("change", async () => {
     cycleBudget = 0;
     message.hidden = true;
     pauseButton.disabled = false;
-    resetButton.disabled = false;\n    saveButton.disabled = false;
+    resetButton.disabled = false;
+    saveButton.disabled = false;
     pauseButton.textContent = "PAUSE";
     document.querySelector("#game-name")!.textContent = machine.cartridge.header.title || file.name;
     document.querySelector("#mapper")!.textContent = machine.cartridge.header.mapper;
@@ -184,6 +187,7 @@ input.addEventListener("change", async () => {
     }
   } catch (error) {
     machine = null;
+    loadedRom = null;
     setStatus("LOAD ERROR: " + (error instanceof Error ? error.message : String(error)));
   }
 });
@@ -220,7 +224,9 @@ pauseButton.addEventListener("click", () => {
 resetButton.addEventListener("click", () => {
   if (!loadedRom) return;
   try {
+    const save = machine?.cartridge.exportSave();
     machine = new DmgEmulator(loadedRom, true);
+    if (save) machine.cartridge.importSave(save);
     running = true;
     previousTime = 0;
     cycleBudget = 0;
