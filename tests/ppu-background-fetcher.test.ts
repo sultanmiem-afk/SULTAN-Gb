@@ -20,7 +20,7 @@ describe("DmgBackgroundFetcher", () => {
     vram.write8(0x8010, 0b10101010);
     vram.write8(0x8011, 0b11001100);
 
-    for (let dot = 0; dot < 6; dot += 1) {
+    for (let dot = 0; dot < 8; dot += 1) {
       expect(fetcher.stepDot()).toBe(false);
     }
     expect(fetcher.currentStage).toBe("push");
@@ -54,7 +54,7 @@ describe("DmgBackgroundFetcher", () => {
     fetcher.reset(248);
     vram.write8(0x9800 + 32 + 31, 1);
     vram.write8(0x8012, 0xff); // tile 1, row 1, low plane
-    for (let dot = 0; dot < 7; dot += 1) fetcher.stepDot();
+    for (let dot = 0; dot < 9; dot += 1) fetcher.stepDot();
     expect(fifo.size).toBe(8);
     expect(fetcher.fetchedTileX).toBe(0);
   });
