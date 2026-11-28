@@ -44,7 +44,12 @@ export class DmgBackgroundFetcher {
   }
 
   /** Start/restart fetching at the tile containing the supplied pixel X. */
-  reset(pixelX = this.registers.read8(R.SCX) & 0xff, window = false, windowLine = this.registers.read8(R.LY), scanline = this.registers.read8(R.LY)): void {
+  reset(
+    pixelX = this.registers.read8(R.SCX) & 0xff,
+    window = false,
+    windowLine = this.registers.read8(R.LY),
+    scanline = this.registers.read8(R.LY),
+  ): void {
     if (!Number.isInteger(pixelX) || pixelX < 0 || pixelX > 255) {
       throw new RangeError(`Invalid fetch X coordinate: ${pixelX}.`);
     }
@@ -113,7 +118,7 @@ export class DmgBackgroundFetcher {
     const lcdc = this.registers.read8(R.LCDC);
     const line = this.windowMode
       ? this.windowLine
-      : (this.registers.read8(R.LY) + this.registers.read8(R.SCY)) & 0xff;
+      : (this.scanline + this.registers.read8(R.SCY)) & 0xff;
     const row = line & 7;
     const tileAddress = (lcdc & 0x10) !== 0
       ? TILE_DATA_UNSIGNED + this.tileNumber * 16
