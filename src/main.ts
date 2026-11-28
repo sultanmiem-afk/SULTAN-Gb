@@ -1,44 +1,228 @@
 import "./style.css";
+import { DmgEmulator } from "./system/emulator";
+import type { JoypadButton } from "./input/joypad";
 
 const app = document.querySelector<HTMLDivElement>("#app");
-
-if (!app) {
-  throw new Error("Application root #app was not found.");
-}
+if (!app) throw new Error("Application root #app was not found.");
 
 app.innerHTML = `
   <main class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">P</span>
-        <div>
-          <h1>POCKET-DMG</h1>
-          <p>GAME BOY EMULATOR</p>
-        </div>
+        <span class="brand-mark">P</span>
+        <div><h1>POCKET-DMG</h1><p>GAME BOY DMG EMULATOR</p></div>
       </div>
       <span class="hardware-tag">DMG · 8-BIT</span>
     </header>
 
-    <section class="console-panel" aria-label="Game Boy display">
-      <div class="screen-frame">
-        <div class="screen-bezel">
-          <div class="screen">
-            <canvas id="display" width="160" height="144"
-              aria-label="Game Boy screen"></canvas>
-            <div class="screen-message">
-              <span class="status-dot"></span>
-              <p>EMULATION CORE NOT IMPLEMENTED</p>
-              <small>PHASE 1 · FOUNDATION</small>
+    <section class="workspace">
+      <section class="console-panel" aria-label="Game Boy console">
+        <div class="screen-frame">
+          <div class="screen-bezel">
+            <div class="screen">
+              <canvas id="display" width="160" height="144" aria-label="Game Boy display"></canvas>
+              <div class="screen-message" id="screen-message">
+                <span class="status-dot"></span>
+                <p>INSERT A GAME CARTRIDGE</p>
+                <small>LOAD A LEGALLY OBTAINED .GB ROM</small>
+              </div>
             </div>
           </div>
+          <div class="screen-caption">DOT MATRIX WITH STEREO SOUND</div>
         </div>
-        <div class="screen-caption">DOT MATRIX WITH STEREO SOUND</div>
-      </div>
+        <div class="console-controls">
+          <div class="dpad" aria-label="Directional controls">
+            <button data-button="up" class="dpad-up" aria-label="Up">▲</button>
+            <button data-button="left" class="dpad-left" aria-label="Left">◀</button>
+            <button data-button="right" class="dpad-right" aria-label="Right">▶</button>
+            <button data-button="down" class="dpad-down" aria-label="Down">▼</button>
+            <span class="dpad-center"></span>
+          </div>
+          <div class="action-pad">
+            <button data-button="b" class="round-button b-button">B</button>
+            <button data-button="a" class="round-button a-button">A</button>
+          </div>
+          <div class="system-buttons">
+            <button data-button="select" class="pill-button">SELECT</button>
+            <button data-button="start" class="pill-button">START</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <div class="panel-heading"><span class="eyebrow">CARTRIDGE SLOT</span><span class="slot-indicator" id="slot-indicator"></span></div>
+        <label class="load-button" for="rom-input">LOAD ROM FILE</label>
+        <input id="rom-input" type="file" accept=".gb,.gbc,application/octet-stream" />
+        <div class="action-row">
+          <button id="pause-button" disabled>PAUSE</button>
+          <button id="reset-button" disabled>RESET</button>
+        </div>
+        <div class="divider"></div>
+        <span class="eyebrow">SYSTEM STATUS</span>
+        <p class="status" id="status">WAITING FOR CARTRIDGE</p>
+        <dl class="stats">
+          <div><dt>GAME</dt><dd id="game-name">—</dd></div>
+          <div><dt>MAPPER</dt><dd id="mapper">—</dd></div>
+          <div><dt>CPU</dt><dd id="cpu-clock">0 T-CYCLES</dd></div>
+          <div><dt>PPU</dt><dd id="ppu-mode">LCD OFF</dd></div>
+        </dl>
+        <div class="divider"></div>
+        <span class="eyebrow">KEYBOARD</span>
+        <p class="key-help">ARROWS: MOVE<br>Z: A · X: B<br>SHIFT: SELECT<br>ENTER: START</p>
+        <p class="notice">ROM files stay in this browser session. No game files are included.</p>
+      </aside>
     </section>
 
-    <footer class="footer">
-      <span>POCKET-DMG</span>
-      <span>BUILT FROM SCRATCH</span>
-    </footer>
+    <footer class="footer"><span>POCKET-DMG</span><span>DMG HARDWARE TARGET</span></footer>
   </main>
 `;
+
+const canvas = document.querySelector<HTMLCanvasElement>("#display")!;
+const context = canvas.getContext("2d", { alpha: false })!;
+const image = context.createImageData(160, 144);
+const message = document.querySelector<HTMLDivElement>("#screen-message")!;
+const status = document.querySelector<HTMLParagraphElement>("#status")!;
+const input = document.querySelector<HTMLInputElement>("#rom-input")!;
+const pauseButton = document.querySelector<HTMLButtonElement>("#pause-button")!;
+const resetButton = document.querySelector<HTMLButtonElement>("#reset-button")!;
+const colors = [[15,56,15],[48,98,48],[139,172,15],[155,188,15]];
+const keyMap: Record<string, JoypadButton> = {
+  ArrowRight:"right", ArrowLeft:"left", ArrowUp:"up", ArrowDown:"down",
+  z:"a", Z:"a", x:"b", X:"b", Shift:"select", Enter:"start",
+};
+let machine: DmgEmulator | null = null;
+let running = false;
+let previousTime = 0;
+let cycleBudget = 0;
+let audioContext: AudioContext | null = null;
+
+function setStatus(value: string): void { status.textContent = value; }
+function drawFrame(): void {
+  if (!machine) return;
+  const pixels = machine.renderer.framebuffer;
+  for (let i = 0; i < pixels.length; i += 1) {
+    const color = colors[pixels[i] & 3];
+    const offset = i * 4;
+    image.data[offset] = color[0];
+    image.data[offset + 1] = color[1];
+    image.data[offset + 2] = color[2];
+    image.data[offset + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+}
+
+function playAudio(): void {
+  if (!machine || !audioContext || audioContext.state !== "running") return;
+  const samples = machine.apu.drainSamples();
+  const frames = samples.length >>> 1;
+  if (frames === 0) return;
+  const buffer = audioContext.createBuffer(2, frames, machine.apu.sampleRate);
+  const left = buffer.getChannelData(0);
+  const right = buffer.getChannelData(1);
+  for (let i = 0; i < frames; i += 1) { left[i] = samples[i * 2]; right[i] = samples[i * 2 + 1]; }
+  const source = audioContext.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audioContext.destination);
+  source.start();
+}
+
+function updateStats(): void {
+  if (!machine) return;
+  document.querySelector("#cpu-clock")!.textContent = machine.cpu.totalTCycles.toLocaleString() + " T-CYCLES";
+  const mode = machine.ppuRegisters.mode;
+  document.querySelector("#ppu-mode")!.textContent = machine.ppuRegisters.lcdEnabled ? "MODE " + mode + " · LY " + machine.ppuRegisters.ly : "LCD OFF";
+}
+
+function frame(time: number): void {
+  requestAnimationFrame(frame);
+  if (!machine || !running) { previousTime = time; return; }
+  if (previousTime === 0) previousTime = time;
+  const elapsed = Math.min(100, time - previousTime);
+  previousTime = time;
+  cycleBudget += elapsed * 4194304 / 1000;
+  let spent = 0;
+  try {
+    while (cycleBudget >= 4 && spent < 100000) {
+      const cycles = machine.stepInstruction();
+      cycleBudget -= cycles;
+      spent += cycles;
+    }
+    drawFrame();
+    playAudio();
+    updateStats();
+  } catch (error) {
+    running = false;
+    pauseButton.textContent = "RESUME";
+    setStatus("EMULATION PAUSED: " + (error instanceof Error ? error.message : String(error)));
+  }
+}
+requestAnimationFrame(frame);
+
+input.addEventListener("change", async () => {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    machine = new DmgEmulator(bytes, true);
+    machine.renderer.clear(0);
+    running = true;
+    previousTime = 0;
+    cycleBudget = 0;
+    message.hidden = true;
+    pauseButton.disabled = false;
+    resetButton.disabled = false;
+    pauseButton.textContent = "PAUSE";
+    document.querySelector("#game-name")!.textContent = machine.cartridge.header.title || file.name;
+    document.querySelector("#mapper")!.textContent = machine.cartridge.header.mapper;
+    document.querySelector("#slot-indicator")!.classList.add("loaded");
+    setStatus("CARTRIDGE READY · RUNNING");
+    if ("AudioContext" in window) {
+      audioContext ??= new AudioContext({ sampleRate: machine.apu.sampleRate });
+      await audioContext.resume();
+    }
+  } catch (error) {
+    machine = null;
+    setStatus("LOAD ERROR: " + (error instanceof Error ? error.message : String(error)));
+  }
+});
+
+pauseButton.addEventListener("click", () => {
+  if (!machine) return;
+  running = !running;
+  pauseButton.textContent = running ? "PAUSE" : "RESUME";
+  setStatus(running ? "EMULATION RUNNING" : "EMULATION PAUSED");
+  previousTime = 0;
+});
+resetButton.addEventListener("click", () => {
+  if (!machine) return;
+  const rom = machine.cartridge;
+  setStatus("RESET REQUIRES RELOADING THE ROM");
+  void rom;
+});
+
+function setButton(button: JoypadButton, pressed: boolean): void {
+  machine?.joypad.setButton(button, pressed);
+  document.querySelectorAll<HTMLButtonElement>(`[data-button="${button}"]`).forEach(element => {
+    element.classList.toggle("pressed", pressed);
+  });
+}
+
+window.addEventListener("keydown", event => {
+  const button = keyMap[event.key];
+  if (!button) return;
+  event.preventDefault();
+  setButton(button, true);
+});
+window.addEventListener("keyup", event => {
+  const button = keyMap[event.key];
+  if (button) { event.preventDefault(); setButton(button, false); }
+});
+window.addEventListener("blur", () => {
+  machine?.joypad.releaseAll();
+  document.querySelectorAll<HTMLButtonElement>("[data-button]").forEach(element => element.classList.remove("pressed"));
+});
+document.querySelectorAll<HTMLButtonElement>("[data-button]").forEach(element => {
+  const button = element.dataset.button as JoypadButton;
+  element.addEventListener("pointerdown", event => { event.preventDefault(); setButton(button, true); });
+  for (const name of ["pointerup", "pointerleave", "pointercancel"]) element.addEventListener(name, () => setButton(button, false));
+});
