@@ -204,6 +204,8 @@ describe("DMG memory bus integration", () => {
     ppuRegisters.setMode(3);
     expect(bus.read8(0x8000)).toBe(0xff);
     expect(bus.read8(0xfe00)).toBe(0xff);
+    expect(bus.read8ForDma(0x8000)).toBe(0x45);
+    expect(bus.read8ForDma(0xfe00)).toBe(0x67);
     bus.write8(0x8000, 0x99);
     bus.write8(0xfe00, 0xaa);
     expect(videoRam.read8(0x8000)).toBe(0x45);
