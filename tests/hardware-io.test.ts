@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DmgHardwareIo } from "../src/memory/hardware-io";
+import { createDmgHardwareIo } from "../src/memory/hardware-io";
 import { DmgInterruptFlags } from "../src/memory/interrupt-flags";
 import { DmgTimer } from "../src/memory/timer";
 import { DmgJoypad } from "../src/input/joypad";
