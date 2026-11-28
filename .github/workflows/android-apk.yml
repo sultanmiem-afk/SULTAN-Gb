@@ -57,11 +57,11 @@ jobs:
           source = path.read_text()
           source = source.replace(
               "package com.sultanmiem.boy360;",
-              "package com.sultanmiem.boy360;\\n\\nimport android.os.Bundle;\\n"
+              "package com.sultanmiem.boy360;\n\nimport android.os.Bundle;\n"
           )
           source = source.replace(
               "public class MainActivity extends BridgeActivity {",
-              "public class MainActivity extends BridgeActivity {\\n    @Override\\n    public void onCreate(Bundle savedInstanceState) {\\n        registerPlugin(SafFolderPickerPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }"
+              "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(SafFolderPickerPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
           )
           path.write_text(source)
           PY
