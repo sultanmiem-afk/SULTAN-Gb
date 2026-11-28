@@ -43,6 +43,7 @@ export class DmgBackgroundPixelPipeline {
   get complete(): boolean { return !this.active; }
   get dots(): number { return this.dotCount; }
   get emittedPixels(): number { return this.screenX; }
+  get spriteFetchReady(): boolean { return !this.bgEnabled || this.dotCount >= 11; }
   get colorIds(): Uint8Array { return this.output.slice(); }
 
   beginLine(line: number, windowLine = line): void {
@@ -117,6 +118,11 @@ export class DmgBackgroundPixelPipeline {
     this.screenX += 1;
     if (this.screenX === DMG_VISIBLE_WIDTH) this.active = false;
     return pixel;
+  }
+
+  /** Hold BG fetch/output for one sprite-fetch stall dot. */
+  stallDot(): void {
+    if (this.active) this.dotCount += 1;
   }
 
   /** Convenience runner for tests and offline line rendering. */
