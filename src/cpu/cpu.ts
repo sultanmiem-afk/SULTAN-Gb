@@ -145,7 +145,7 @@ export class DmgCpu {
         if (y === 0) { this.registers.pc = this.fetch16(); return 16; }
         if (y === 1) return this.executeCb(this.fetch8());
         if (y === 6) { this.ime = false; this.imeDelay = 0; return 4; }
-        if (y === 7) { this.imeDelay = 2; return 4; }
+        if (y === 7) { if (!this.ime && this.imeDelay === 0) this.imeDelay = 2; return 4; }
         throw new Error(`Illegal LR35902 opcode 0x${op.toString(16)} at 0x${address.toString(16)}.`);
       case 4:
         if (y < 4) { const target = this.fetch16(); if (this.condition(y)) { this.push16(this.registers.pc); this.registers.pc = target; return 24; } return 12; }
