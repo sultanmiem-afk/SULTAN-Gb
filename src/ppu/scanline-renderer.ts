@@ -37,6 +37,8 @@ export class DmgPpuScanlineRenderer {
   private activePipeline?: DmgBackgroundPixelPipeline;
   private activeLine = -1;
   private activeSprites: PreparedSpritePixelRow[] = [];
+  private readonly spriteShadeByX = new Int8Array(DMG_SCREEN_WIDTH);
+  private readonly spriteBehindByX = new Uint8Array(DMG_SCREEN_WIDTH);
   private spriteStalls: Array<{ x: number; dots: number }> = [];
   private nextSpriteStall = 0;
   private spriteStallRemaining = 0;
@@ -60,6 +62,7 @@ export class DmgPpuScanlineRenderer {
     this.activePipeline = pipeline;
     this.activeLine = line;
     this.activeSprites = this.prepareSpritePixels(line, this.registers.read8(R.LCDC));
+    this.prepareSpriteLinePixels();
     const scx = this.registers.read8(R.SCX);
     this.spriteStalls = this.activeSprites
       .filter(sprite => sprite.x >= -7 && sprite.x < DMG_SCREEN_WIDTH)
@@ -220,19 +223,30 @@ export class DmgPpuScanlineRenderer {
     });
   }
 
-  /** Return the highest-priority opaque sprite shade for one streamed BG pixel. */
-  private spriteShadeAt(x: number, backgroundColorId: number): number | undefined {
+  /** Precompute the winning opaque sprite pixel for each X once per scanline. */
+  private prepareSpriteLinePixels(): void {
+    this.spriteShadeByX.fill(-1);
+    this.spriteBehindByX.fill(0);
     for (const sprite of this.activeSprites) {
-      const pixel = x - sprite.x;
-      if (pixel < 0 || pixel >= 8) continue;
-      const bit = (sprite.flags & 0x20) !== 0 ? pixel : 7 - pixel;
-      const colorId = (((sprite.high >>> bit) & 1) << 1) | ((sprite.low >>> bit) & 1);
-      if (colorId === 0) continue;
-      // A hidden high-priority opaque sprite still blocks lower-priority sprites.
-      if ((sprite.flags & 0x80) !== 0 && backgroundColorId !== 0) return undefined;
-      return this.mapShade(sprite.palette, colorId);
+      for (let pixel = 0; pixel < 8; pixel += 1) {
+        const screenX = sprite.x + pixel;
+        if (screenX < 0 || screenX >= DMG_SCREEN_WIDTH || this.spriteShadeByX[screenX] >= 0) continue;
+        const bit = (sprite.flags & 0x20) !== 0 ? pixel : 7 - pixel;
+        const colorId = (((sprite.high >>> bit) & 1) << 1) | ((sprite.low >>> bit) & 1);
+        if (colorId === 0) continue;
+        this.spriteShadeByX[screenX] = this.mapShade(sprite.palette, colorId);
+        this.spriteBehindByX[screenX] = (sprite.flags & 0x80) !== 0 ? 1 : 0;
+      }
     }
-    return undefined;
+  }
+
+  /** Return the precomputed highest-priority opaque sprite shade for one BG pixel. */
+  private spriteShadeAt(x: number, backgroundColorId: number): number | undefined {
+    const shade = this.spriteShadeByX[x];
+    if (shade < 0) return undefined;
+    // A hidden high-priority opaque sprite still blocks lower-priority sprites.
+    if (this.spriteBehindByX[x] !== 0 && backgroundColorId !== 0) return undefined;
+    return shade;
   }
 
   private renderSprites(line: number, lineOffset: number, lcdc: number): void {
