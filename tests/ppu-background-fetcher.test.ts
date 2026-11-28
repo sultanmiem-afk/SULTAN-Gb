@@ -59,6 +59,16 @@ describe("DmgBackgroundFetcher", () => {
     expect(fetcher.fetchedTileX).toBe(0);
   });
 
+  it("uses the independent window line counter instead of LY", () => {
+    const { registers, vram, fifo, fetcher } = setup();
+    registers.write8(R.LCDC, 0xd1); // window enabled, map 0, unsigned tile data
+    vram.write8(0x9800 + 32, 1); // window row 1, tile column 0
+    vram.write8(0x8012, 0xff); // tile 1, row 1, low plane
+    fetcher.reset(0, true, 9);
+    for (let dot = 0; dot < 7; dot += 1) fetcher.stepDot();
+    expect(Array.from({ length: 8 }, () => fifo.pop())).toEqual(Array(8).fill(1));
+  });
+
   it("supports signed tile addressing", () => {
     const { registers, vram, fifo, fetcher } = setup();
     registers.write8(R.LCDC, 0x81); // signed tile indexing
