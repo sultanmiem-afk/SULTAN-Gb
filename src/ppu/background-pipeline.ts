@@ -41,6 +41,8 @@ export class DmgBackgroundPixelPipeline {
   }
 
   get complete(): boolean { return !this.active; }
+  /** True only after the window fetcher has actually restarted on this line. */
+  get didStartWindow(): boolean { return this.windowStarted; }
   get dots(): number { return this.dotCount; }
   get emittedPixels(): number { return this.screenX; }
   get spriteFetchReady(): boolean { return !this.bgEnabled || this.dotCount >= 11; }
