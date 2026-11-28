@@ -311,9 +311,16 @@ function frame(time: number): void {
   // monopolize the UI thread and make controls/audio appear frozen.
   cycleBudget = Math.min(140448, cycleBudget + elapsed * 4194304 / 1000);
   let spent = 0;
-  const emulationStartedAt = settings.showFps ? performance.now() : 0;
+  const sliceStartedAt = performance.now();
+  // Yield to the browser regularly so catch-up work cannot monopolize the UI.
+  const sliceBudgetMs = Math.max(3, Math.min(8, elapsed * 0.65));
+  const emulationStartedAt = settings.showFps ? sliceStartedAt : 0;
   try {
-    while (cycleBudget >= 4 && spent < 150000) {
+    while (
+      cycleBudget >= 4 &&
+      spent < 70224 &&
+      performance.now() - sliceStartedAt < sliceBudgetMs
+    ) {
       const cycles = machine.stepInstruction();
       if (cycles === 0) {
         // STOP suspends the DMG oscillator. Avoid a zero-cycle animation-loop

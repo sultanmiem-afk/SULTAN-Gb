@@ -186,10 +186,14 @@ button.pressed{filter:brightness(1.35);transform:translateY(2px)}.side-panel{pad
     width:100%; height:100%; padding:0; border-radius:0; background:#000;
   }
   .app-shell.game-mode .screen {
-    width:100%; height:100%; aspect-ratio:auto; border-radius:0;
+    position:relative; width:100%; height:100%; aspect-ratio:auto;
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden; background:#000; border-radius:0;
   }
   .app-shell.game-mode .screen canvas {
-    width:100%; height:100%; image-rendering:pixelated;
+    display:block; width:auto; height:100%; max-width:100%;
+    aspect-ratio:160 / 144; object-fit:contain; image-rendering:pixelated;
+    flex:0 0 auto;
   }
   .app-shell.game-mode .screen-caption,
   .app-shell.game-mode .side-panel { display:none; }
