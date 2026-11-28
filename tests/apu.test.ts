@@ -1,90 +1,63 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DmgApu } from "../src/audio/apu";
 import { DmgTimer } from "../src/memory/timer";
-import { NR10_ADDRESS, NR12_ADDRESS, NR14_ADDRESS } from "../src/audio/pulse1";
-import { NR21_ADDRESS, NR22_ADDRESS, NR24_ADDRESS } from "../src/audio/pulse2";
-import { NR30_ADDRESS, NR31_ADDRESS, NR34_ADDRESS, WAVE_RAM_START } from "../src/audio/wave-channel";
-import { NR41_ADDRESS, NR42_ADDRESS, NR44_ADDRESS } from "../src/audio/noise-channel";
+import { InterruptSource } from "../src/memory/interrupt-flags";
 
-function makeApu() {
-  const timer = new DmgTimer({ request: () => {} });
-  const apu = new DmgApu(timer);
-  return { timer, apu };
-}
+const fallback = () => ({ read8: vi.fn(() => 0xff), write8: vi.fn() });
+const timer = () => new DmgTimer({ request: vi.fn((_: InterruptSource) => {}) });
 
-describe("Integrated DMG APU core", () => {
-  it("routes register reads and writes to all four channel generators", () => {
-    const { apu } = makeApu();
-    apu.write8(NR10_ADDRESS, 0x11);
-    apu.write8(NR12_ADDRESS, 0xf0);
-    apu.write8(NR21_ADDRESS, 0x80);
-    apu.write8(NR22_ADDRESS, 0xa0);
-    apu.write8(NR30_ADDRESS, 0x80);
-    apu.write8(NR31_ADDRESS, 0x20);
-    apu.write8(NR41_ADDRESS, 0x10);
-    apu.write8(NR42_ADDRESS, 0xb0);
-
-    expect(apu.read8(NR10_ADDRESS)).toBe(0x91);
-    expect(apu.read8(NR12_ADDRESS)).toBe(0xf0);
-    expect(apu.read8(NR21_ADDRESS)).toBe(0xbf);
-    expect(apu.read8(NR22_ADDRESS)).toBe(0xa0);
-    expect(apu.read8(NR30_ADDRESS)).toBe(0xff);
-    expect(apu.read8(NR31_ADDRESS)).toBe(0xff);
-    expect(apu.read8(NR41_ADDRESS)).toBe(0xff);
-    expect(apu.read8(NR42_ADDRESS)).toBe(0xb0);
+describe("DMG APU composition", () => {
+  it("routes all channel register ranges", () => {
+    const fb = fallback(); const apu = new DmgApu(fb);
+    apu.write8(0xff12, 0xf0); apu.write8(0xff17, 0xa0);
+    apu.write8(0xff1a, 0x80); apu.write8(0xff21, 0xf0);
+    expect(apu.read8(0xff12)).toBe(0xf0);
+    expect(apu.read8(0xff17)).toBe(0xa0);
+    expect(apu.read8(0xff1a)).toBe(0xff);
+    expect(apu.read8(0xff21)).toBe(0xf0);
+    expect(fb.read8).not.toHaveBeenCalled();
   });
 
-  it("routes wave RAM accesses through channel 3", () => {
-    const { apu } = makeApu();
-    apu.write8(WAVE_RAM_START, 0xab);
-    expect(apu.read8(WAVE_RAM_START)).toBe(0xab);
+  it("routes wave RAM through channel 3", () => {
+    const apu = new DmgApu(fallback());
+    apu.write8(0xff30, 0xab);
+    expect(apu.read8(0xff30)).toBe(0xab);
+    expect(apu.read8(0xff31)).toBe(0);
   });
 
-  it("advances all four channel timers through the shared T-cycle tick", () => {
-    const { apu } = makeApu();
-    apu.write8(NR12_ADDRESS, 0xf0);
-    apu.write8(NR14_ADDRESS, 0x87);
-    apu.write8(NR22_ADDRESS, 0xf0);
-    apu.write8(NR24_ADDRESS, 0x87);
-    apu.write8(NR30_ADDRESS, 0x80);
-    apu.write8(NR34_ADDRESS, 0x87);
-    apu.write8(NR42_ADDRESS, 0xf0);
-    apu.write8(NR44_ADDRESS, 0x80);
+  it("delegates holes and global registers to the fallback", () => {
+    const fb = fallback(); const apu = new DmgApu(fb);
+    expect(apu.read8(0xff15)).toBe(0xff);
+    expect(apu.read8(0xff24)).toBe(0xff);
+    apu.write8(0xff26, 0x80);
+    expect(fb.read8).toHaveBeenCalledWith(0xff15);
+    expect(fb.read8).toHaveBeenCalledWith(0xff24);
+    expect(fb.write8).toHaveBeenCalledWith(0xff26, 0x80);
+  });
 
+  it("connects DIV-APU falling edges and supports disconnecting", () => {
+    const apu = new DmgApu(fallback()); const div = timer();
+    const disconnect = apu.connectTimer(div);
+    div.tick(8191); expect(apu.frameSequencer.getStep()).toBe(0);
+    div.tick(1); expect(apu.frameSequencer.getStep()).toBe(1);
+    div.tick(8192); expect(apu.frameSequencer.getStep()).toBe(2);
+    disconnect(); div.tick(8192);
+    expect(apu.frameSequencer.getStep()).toBe(2);
+  });
+
+  it("ticks both pulse generators together", () => {
+    const apu = new DmgApu(fallback());
+    apu.write8(0xff12, 0xf0); apu.write8(0xff13, 0xff); apu.write8(0xff14, 0x87);
+    apu.write8(0xff17, 0xf0); apu.write8(0xff18, 0xff); apu.write8(0xff19, 0x87);
     apu.tick(4);
-    expect(apu.pulse1.isEnabled()).toBe(true);
-    expect(apu.pulse2.isEnabled()).toBe(true);
-    expect(apu.wave.isEnabled()).toBe(true);
-    expect(apu.noise.isEnabled()).toBe(true);
+    expect(apu.pulse1.sample()).toBeGreaterThan(0);
+    expect(apu.pulse2.sample()).toBeGreaterThan(0);
   });
 
-  it("receives DIV-APU falling edges and clocks frame-sequencer length step zero", () => {
-    const { timer, apu } = makeApu();
-    apu.write8(0xff11, 0x3f); // pulse 1 length = 1
-    apu.write8(NR12_ADDRESS, 0xf0);
-    apu.write8(NR14_ADDRESS, 0xc0); // trigger + length enable
-
-    expect(apu.getFrameSequencerStep()).toBe(0);
-    timer.tick(8191);
-    expect(apu.getFrameSequencerStep()).toBe(0);
-    expect(apu.pulse1.isEnabled()).toBe(true);
-
-    timer.tick(1);
-    expect(apu.getFrameSequencerStep()).toBe(1);
-    expect(apu.pulse1.getLengthCounter()).toBe(0);
-    expect(apu.pulse1.isEnabled()).toBe(false);
-  });
-
-  it("stops receiving divider clocks after dispose", () => {
-    const { timer, apu } = makeApu();
-    apu.dispose();
-    timer.tick(8192);
-    expect(apu.getFrameSequencerStep()).toBe(0);
-  });
-
-  it("rejects unsupported APU addresses rather than silently inventing behavior", () => {
-    const { apu } = makeApu();
-    expect(() => apu.read8(0xff24)).toThrow(RangeError);
-    expect(() => apu.write8(0xff2f, 0)).toThrow(RangeError);
+  it("rejects invalid addresses and bytes", () => {
+    const apu = new DmgApu(fallback());
+    expect(() => apu.read8(0xff0f)).toThrow(RangeError);
+    expect(() => apu.write8(0xff40, 0)).toThrow(RangeError);
+    expect(() => apu.write8(0xff24, 256)).toThrow(RangeError);
   });
 });
