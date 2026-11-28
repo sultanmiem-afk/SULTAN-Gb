@@ -192,6 +192,19 @@ describe("DmgPpuTiming", () => {
     expect(renderer.framebuffer[0]).toBe(1);
   });
 
+  it("keeps the 172-dot Mode 3 baseline when BG output is disabled", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const renderer = new DmgPpuScanlineRenderer(registers, new DmgVideoRam(), new DmgOam());
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+    registers.write8(R.LCDC, 0x80);
+    timing.step(251);
+    expect(registers.mode).toBe(3);
+    timing.step(1);
+    expect(registers.mode).toBe(0);
+    expect(timing.currentDot).toBe(252);
+  });
+
   it("extends Mode 3 by the estimated sprite fetch penalty", () => {
     const registers = new DmgPpuRegisters();
     const interrupts = new DmgInterruptFlags();
