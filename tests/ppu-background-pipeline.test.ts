@@ -86,6 +86,16 @@ describe("DmgBackgroundPixelPipeline", () => {
     expect([...offscreen.colorIds]).toEqual(Array(160).fill(1));
   });
 
+  it("adds six dots when the window fetcher restarts", () => {
+    const { registers, vram, pipeline } = setup();
+    const background = pipeline.renderLine(0);
+    registers.write8(R.LCDC, 0xb1);
+    registers.write8(R.WY, 0);
+    registers.write8(R.WX, 7);
+    const window = pipeline.renderLine(0, 0);
+    expect(window.dots - background.dots).toBe(6);
+  });
+
   it("keeps the background blank when LCDC disables BG/window", () => {
     const { registers, pipeline } = setup();
     registers.write8(R.LCDC, 0x90);
