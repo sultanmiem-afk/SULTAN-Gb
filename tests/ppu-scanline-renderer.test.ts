@@ -107,6 +107,42 @@ describe("DmgPpuScanlineRenderer", () => {
     expect(renderer.measureSpriteFetchPenalty(0)).toBe(0);
   });
 
+  it("composes sprite pixels in the live dot-stepped pipeline", () => {
+    const { registers, vram, oam, renderer } = setup();
+    setSolidTile(vram, 1, 2);
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 8);
+    oam.write8(0xfe02, 1);
+    registers.write8(R.LCDC, 0x93);
+
+    renderer.beginScanline(0, 0);
+    let guard = 0;
+    while (!renderer.stepScanlineDot() && guard < 1000) guard += 1;
+    expect(guard).toBeLessThan(1000);
+    expect(renderer.backgroundColorIds[0]).toBe(0);
+    expect(renderer.framebuffer[0]).toBe(2);
+    renderer.finishScanline();
+  });
+
+  it("uses the DMG sprite X flip in streamed pixel composition", () => {
+    const { registers, vram, oam, renderer } = setup();
+    // Pixel 0 is color 1; the remaining pixels are transparent.
+    vram.write8(0x8010, 0x80);
+    vram.write8(0x8011, 0x00);
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 8);
+    oam.write8(0xfe02, 1);
+    oam.write8(0xfe03, 0x20);
+    registers.write8(R.LCDC, 0x93);
+
+    renderer.beginScanline(0, 0);
+    let guard = 0;
+    while (!renderer.stepScanlineDot() && guard < 1000) guard += 1;
+    expect(renderer.framebuffer[0]).toBe(0);
+    expect(renderer.framebuffer[7]).toBe(1);
+    renderer.finishScanline();
+  });
+
   it("rejects scanlines outside the visible display", () => {
     const { renderer } = setup();
     expect(() => renderer.renderScanline(-1)).toThrow(RangeError);
