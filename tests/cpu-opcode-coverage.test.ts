@@ -46,6 +46,26 @@ describe("LR35902 opcode decode coverage", () => {
     }
   });
 
+  it("checks taken and untaken JR conditions with their exact cycle counts", () => {
+    const cases = [
+      { opcode: 0x20, flag: 0x80, takenFlags: 0x00 }, // NZ
+      { opcode: 0x28, flag: 0x80, takenFlags: 0x80 }, // Z
+      { opcode: 0x30, flag: 0x10, takenFlags: 0x00 }, // NC
+      { opcode: 0x38, flag: 0x10, takenFlags: 0x10 }, // C
+    ];
+    for (const entry of cases) {
+      const taken = createCpu([entry.opcode, 0x02]);
+      taken.registers.f = entry.takenFlags;
+      expect(taken.step()).toBe(12);
+      expect(taken.registers.pc).toBe(0x104);
+
+      const untaken = createCpu([entry.opcode, 0x02]);
+      untaken.registers.f = entry.takenFlags ^ entry.flag;
+      expect(untaken.step()).toBe(8);
+      expect(untaken.registers.pc).toBe(0x102);
+    }
+  });
+
   it("executes all 256 CB-prefixed opcodes", () => {
     for (let opcode = 0; opcode < 0x100; opcode += 1) {
       const cpu = createCpu([0xcb, opcode]);
