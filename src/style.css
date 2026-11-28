@@ -134,3 +134,27 @@ button.pressed{filter:brightness(1.35);transform:translateY(2px)}.side-panel{pad
   .library-view{display:block}
   .library-intro{grid-template-columns:minmax(0,1fr) auto}
 }
+
+
+/* Persistent settings panel */
+.topbar-actions{display:flex;align-items:center;gap:9px}
+.settings-open{width:36px;height:36px;border:1px solid #405039;border-radius:9px;background:#1b2719;color:#c5d9b2;font-size:19px}
+.settings-overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:#070b07d9;backdrop-filter:blur(7px)}
+.settings-overlay[hidden],.fps-counter[hidden]{display:none}
+.settings-panel{width:min(100%,440px);max-height:min(90dvh,680px);overflow:auto;padding:20px;border:1px solid #485a3e;border-radius:17px;background:linear-gradient(155deg,#202d1d,#121a11);box-shadow:0 24px 80px #000a}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.settings-heading h2{margin:7px 0 0;font-size:21px;color:#e2ead9}
+.settings-close{width:34px;height:34px;border:1px solid #405039;border-radius:8px;background:#1b2719;color:#dce8d2;font-size:22px}
+.settings-section{padding:13px 0;border-top:1px solid #34412f}
+.settings-section h3{margin:0 0 12px;color:#a9c394;font-size:12px}
+.setting-row,.setting-range{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;color:#d4dfcb;font-size:12px}
+.setting-row input{width:19px;height:19px;accent-color:#9bbc0f}
+.setting-range{display:block}
+.setting-range span{display:flex;justify-content:space-between;margin-bottom:10px}
+.setting-range output{color:#a9c394;font-variant-numeric:tabular-nums}
+.setting-range input{width:100%;accent-color:#9bbc0f}
+.settings-note{margin:10px 0;color:#84947a;font-size:10px;line-height:1.7}
+.settings-done{width:100%;padding:11px;border:1px solid #78945e;border-radius:8px;background:#293c22;color:#d8e9c9;font-weight:700}
+.fps-counter{position:fixed;z-index:8;top:10px;right:10px;padding:6px 9px;border:1px solid #53664a;border-radius:7px;background:#10180edb;color:#d8edc7;font-size:10px;font-variant-numeric:tabular-nums;pointer-events:none}
+.dpad button,.round-button,.pill-button{opacity:var(--control-opacity,1)}
+@media(max-width:480px){.settings-panel{padding:16px}.settings-overlay{padding:10px}}
