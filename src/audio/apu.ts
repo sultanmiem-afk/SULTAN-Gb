@@ -4,12 +4,19 @@ import { DmgPulse2 } from "./pulse2";
 import { DmgWaveChannel } from "./wave-channel";
 import { DmgNoiseChannel } from "./noise-channel";
 import { DmgApuFrameSequencer } from "./frame-sequencer";
+import { DmgApuMixer } from "./mixer";
 
 export interface ApuDividerListener {
   addApuFrameSequencerListener(listener: () => void): () => void;
 }
+export interface DmgApuOptions { readonly sampleRate?: number; }
 
-/** Channel composition and register routing; global NR50-NR52 and mixing remain out of scope. */
+export const NR50_ADDRESS = 0xff24;
+export const NR51_ADDRESS = 0xff25;
+export const NR52_ADDRESS = 0xff26;
+export const APU_CLOCK_HZ = 4_194_304;
+
+/** DMG sound channels, master control, stereo mixer and sampled output. */
 export class DmgApu implements MemoryMappedDevice {
   readonly pulse1 = new DmgPulse1();
   readonly pulse2 = new DmgPulse2();
@@ -18,7 +25,8 @@ export class DmgApu implements MemoryMappedDevice {
   readonly frameSequencer = new DmgApuFrameSequencer({
     pulse1: this.pulse1, pulse2: this.pulse2, wave: this.wave, noise: this.noise,
   });
-
+  readonly sampleRate: number;
+  private readonly mixer: DmgApuMixer;
   private readonly mappings = [
     { start: 0xff10, end: 0xff14, device: this.pulse1 },
     { start: 0xff16, end: 0xff19, device: this.pulse2 },
@@ -26,22 +34,56 @@ export class DmgApu implements MemoryMappedDevice {
     { start: 0xff20, end: 0xff23, device: this.noise },
     { start: 0xff30, end: 0xff3f, device: this.wave },
   ] as const;
+  private powered = false;
+  private nr50 = 0;
+  private nr51 = 0;
+  private samplePhase = 0;
+  private samples: number[] = [];
 
-  constructor(private readonly unimplemented: MemoryMappedDevice) {}
+  constructor(private readonly unimplemented: MemoryMappedDevice, options: DmgApuOptions = {}) {
+    this.sampleRate = options.sampleRate ?? 44_100;
+    this.mixer = new DmgApuMixer({
+      pulse1: this.pulse1, pulse2: this.pulse2, wave: this.wave, noise: this.noise,
+    }, this.sampleRate);
+  }
 
   connectTimer(timer: ApuDividerListener): () => void {
-    return timer.addApuFrameSequencerListener(() => this.frameSequencer.clock());
+    return timer.addApuFrameSequencerListener(() => {
+      if (this.powered) this.frameSequencer.clock();
+    });
   }
 
   tick(tCycles: number): void {
-    this.pulse1.tick(tCycles);
-    this.pulse2.tick(tCycles);
-    this.wave.tick(tCycles);
-    this.noise.tick(tCycles);
+    if (!Number.isInteger(tCycles) || tCycles < 0) {
+      throw new RangeError("T-cycle count must be a non-negative integer.");
+    }
+    for (let i = 0; i < tCycles; i += 1) {
+      if (this.powered) {
+        this.pulse1.tick(1); this.pulse2.tick(1);
+        this.wave.tick(1); this.noise.tick(1);
+      }
+      this.samplePhase += this.sampleRate;
+      if (this.samplePhase >= APU_CLOCK_HZ) {
+        this.samplePhase -= APU_CLOCK_HZ;
+        const sample = this.powered ? this.mixer.mix(this.nr50, this.nr51) : { left: 0, right: 0 };
+        this.samples.push(sample.left, sample.right);
+      }
+    }
+  }
+
+  /** Drain interleaved stereo samples (L, R, L, R...) as Float32 values. */
+  drainSamples(): Float32Array {
+    const output = Float32Array.from(this.samples);
+    this.samples = [];
+    return output;
   }
 
   read8(address: number): number {
     this.assertAddress(address);
+    if (address === NR52_ADDRESS) return this.readNr52();
+    if (address === NR50_ADDRESS) return this.powered ? this.nr50 : 0;
+    if (address === NR51_ADDRESS) return this.powered ? this.nr51 : 0;
+    if (!this.powered && address >= 0xff10 && address <= 0xff25) return 0;
     const mapping = this.mappings.find(({ start, end }) => address >= start && address <= end);
     return (mapping?.device ?? this.unimplemented).read8(address);
   }
@@ -49,6 +91,54 @@ export class DmgApu implements MemoryMappedDevice {
   write8(address: number, value: number): void {
     this.assertAddress(address);
     this.assertByte(value);
+    if (address === NR52_ADDRESS) {
+      this.setPower((value & 0x80) !== 0);
+      return;
+    }
+    // Wave RAM remains accessible while the APU is powered down.
+    if (address >= 0xff30) {
+      this.routeChannelWrite(address, value);
+      return;
+    }
+    if (!this.powered) {
+      // On DMG, length counters remain writable while the APU is off.
+      if (address === 0xff11 || address === 0xff16 || address === 0xff1b || address === 0xff20) {
+        this.routeChannelWrite(address, value);
+      }
+      return;
+    }
+    if (address === NR50_ADDRESS) { this.nr50 = value; return; }
+    if (address === NR51_ADDRESS) { this.nr51 = value; return; }
+    if (address >= 0xff27 && address <= 0xff2f) return;
+    this.routeChannelWrite(address, value);
+  }
+
+  isPowered(): boolean { return this.powered; }
+  getChannelStatus(): readonly [boolean, boolean, boolean, boolean] {
+    return [this.pulse1.isEnabled(), this.pulse2.isEnabled(), this.wave.isEnabled(), this.noise.isEnabled()];
+  }
+
+  private setPower(on: boolean): void {
+    if (on === this.powered) return;
+    this.powered = on;
+    if (!on) {
+      this.nr50 = 0; this.nr51 = 0;
+      this.pulse1.powerOff(); this.pulse2.powerOff();
+      this.wave.powerOff(); this.noise.powerOff();
+      this.frameSequencer.reset(); this.mixer.reset();
+      this.samplePhase = 0; this.samples = [];
+    } else {
+      this.frameSequencer.reset();
+    }
+  }
+
+  private readNr52(): number {
+    const [a, b, c, d] = this.getChannelStatus();
+    return 0x70 | (this.powered ? 0x80 : 0)
+      | (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0);
+  }
+
+  private routeChannelWrite(address: number, value: number): void {
     const mapping = this.mappings.find(({ start, end }) => address >= start && address <= end);
     (mapping?.device ?? this.unimplemented).write8(address, value);
   }
@@ -58,7 +148,6 @@ export class DmgApu implements MemoryMappedDevice {
       throw new RangeError(`Invalid APU address: 0x${address.toString(16)}. Expected FF10-FF3F.`);
     }
   }
-
   private assertByte(value: number): void {
     if (!Number.isInteger(value) || value < 0 || value > 0xff) {
       throw new RangeError(`Invalid APU byte: ${value}. Expected 0x00-0xFF.`);
