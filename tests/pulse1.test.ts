@@ -113,6 +113,23 @@ describe("DMG Pulse 1 channel", () => {
     expect(pulse.sample()).toBe(15);
   });
 
+
+  it("preserves the low two frequency-timer phase bits on retrigger", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0x00); // duty 00: step 7 high, step 0 low
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.write8(NR14_ADDRESS, 0x87);
+    pulse.tick(4 * 7);
+    expect(pulse.sample()).toBe(15);
+    pulse.tick(2); // two low timer bits remain
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.tick(4);
+    expect(pulse.sample()).toBe(15); // timer has not expired yet
+    pulse.tick(2);
+    expect(pulse.sample()).toBe(0); // duty advances only after the preserved phase
+  });
+
   it("decrements and expires an enabled length counter", () => {
     const pulse = new DmgPulse1();
     pulse.write8(NR11_ADDRESS, 0x3f); // length = 1
