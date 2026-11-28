@@ -30,10 +30,13 @@ describe("DMG boot ROM overlay", () => {
   });
 
   it("forwards mapper writes while the boot overlay is enabled", () => {
-    const cartridge = new DmgCartridge(rom());
+    const image = new Uint8Array(4 * 0x4000);
+    for (let bank = 0; bank < 4; bank += 1) image.fill(bank, bank * 0x4000, (bank + 1) * 0x4000);
+    image[0x147] = 0x01; image[0x148] = 0x01; image[0x149] = 0;
+    const cartridge = new DmgCartridge(image);
     const boot = new DmgBootRom(new Uint8Array(0x100), cartridge);
-    boot.write8(0x2000, 1);
-    expect(cartridge.read8(0x4000)).toBe(0x42);
+    boot.write8(0x2000, 2);
+    expect(boot.read8(0x4000)).toBe(2);
   });
 
   it("requires an exact DMG boot ROM image size", () => {
