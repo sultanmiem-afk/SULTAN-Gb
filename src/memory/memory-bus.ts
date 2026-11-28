@@ -83,6 +83,17 @@ export class DmgMemoryBus implements MemoryBus {
     return assertDeviceByte(device.read8(deviceAddress), address);
   }
 
+  /** DMA reads bypass CPU-only PPU access gates while retaining address decoding. */
+  read8ForDma(address: number): number {
+    assertValidAddress(address);
+    const region = getMemoryRegion(address);
+    const resolved = this.resolveDevice(region, address);
+    const device = region === "video-ram" ? this.devices.videoRam
+      : region === "sprite-attribute-memory" ? this.devices.oam
+      : resolved.device;
+    return assertDeviceByte(device.read8(resolved.deviceAddress), address);
+  }
+
   write8(address: number, value: number): void {
     assertValidAddress(address);
     assertValidByte(value);
