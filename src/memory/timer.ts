@@ -27,7 +27,10 @@ export class DmgTimer implements MemoryMappedDevice {
   private timerControl = 0;
   private reloadDelay: number | null = null;
 
-  constructor(private readonly interrupts: InterruptRequester) {}
+  constructor(
+    private readonly interrupts: InterruptRequester,
+    private readonly onApuFrameSequencerClock: () => void = () => {},
+  ) {}
 
   read8(address: number): number {
     switch (address) {
@@ -50,8 +53,10 @@ export class DmgTimer implements MemoryMappedDevice {
     switch (address) {
       case DIV_ADDRESS: {
         const oldSignal = this.timerSignal();
+        const oldApuSignal = this.apuDividerSignal();
         this.dividerCounter = 0;
         this.applyFallingEdge(oldSignal);
+        this.applyApuFallingEdge(oldApuSignal);
         return;
       }
       case TIMA_ADDRESS:
@@ -90,8 +95,21 @@ export class DmgTimer implements MemoryMappedDevice {
       }
 
       const oldSignal = this.timerSignal();
+      const oldApuSignal = this.apuDividerSignal();
       this.dividerCounter = (this.dividerCounter + 1) & DIVIDER_MASK;
       this.applyFallingEdge(oldSignal);
+      this.applyApuFallingEdge(oldApuSignal);
+    }
+  }
+
+  /** DIV-APU is divider-counter bit 12, observed on its falling edge. */
+  private apuDividerSignal(): boolean {
+    return ((this.dividerCounter >>> 12) & 1) !== 0;
+  }
+
+  private applyApuFallingEdge(oldSignal: boolean): void {
+    if (oldSignal && !this.apuDividerSignal()) {
+      this.onApuFrameSequencerClock();
     }
   }
 
