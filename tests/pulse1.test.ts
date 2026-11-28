@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import {
+  DmgPulse1,
+  NR10_ADDRESS,
+  NR11_ADDRESS,
+  NR12_ADDRESS,
+  NR13_ADDRESS,
+  NR14_ADDRESS,
+} from "../src/audio/pulse1";
+
+function makePulse() {
+  const pulse = new DmgPulse1();
+  pulse.write8(NR12_ADDRESS, 0xf0);
+  pulse.write8(NR11_ADDRESS, 0x80);
+  pulse.write8(NR13_ADDRESS, 0x00);
+  pulse.write8(NR14_ADDRESS, 0x80);
+  return pulse;
+}
+
+describe("DMG Pulse 1 register behavior", () => {
+  it("returns hardware-style masks for NR10-NR14", () => {
+    const pulse = new DmgPulse1();
+    expect(pulse.read8(NR10_ADDRESS)).toBe(0x80);
+    expect(pulse.read8(NR11_ADDRESS)).toBe(0x3f);
+    expect(pulse.read8(NR12_ADDRESS)).toBe(0);
+    expect(pulse.read8(NR13_ADDRESS)).toBe(0xff);
+    expect(pulse.read8(NR14_ADDRESS)).toBe(0xbf);
+  });
+
+  it("stores sweep, duty, envelope, and frequency configuration", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x2a);
+    pulse.write8(NR11_ADDRESS, 0xc5);
+    pulse.write8(NR12_ADDRESS, 0xa3);
+    pulse.write8(NR13_ADDRESS, 0x34);
+    pulse.write8(NR14_ADDRESS, 0x42);
+    expect(pulse.read8(NR10_ADDRESS)).toBe(0xaa);
+    expect(pulse.read8(NR11_ADDRESS)).toBe(0xff);
+    expect(pulse.read8(NR12_ADDRESS)).toBe(0xa3);
+    expect(pulse.read8(NR14_ADDRESS)).toBe(0xff);
+    expect(pulse.getFrequency()).toBe(0x234);
+    expect(pulse.getLengthCounter()).toBe(59);
+  });
+
+  it("rejects invalid register addresses and byte values", () => {
+    const pulse = new DmgPulse1();
+    expect(() => pulse.read8(0xff0f)).toThrow(RangeError);
+    expect(() => pulse.write8(0xff15, 0)).toThrow(RangeError);
+    expect(() => pulse.write8(NR12_ADDRESS, 256)).toThrow(RangeError);
+  });
+});
+
+describe("DMG Pulse 1 channel", () => {
+  it("is silent until triggered and when its DAC is disabled", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    expect(pulse.sample()).toBe(0);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    expect(pulse.isEnabled()).toBe(true);
+    pulse.write8(NR12_ADDRESS, 0x00);
+    expect(pulse.isEnabled()).toBe(false);
+    expect(pulse.sample()).toBe(0);
+  });
+
+  it("loads the envelope volume on trigger", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0x80);
+    pulse.write8(NR12_ADDRESS, 0xa0);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    expect(pulse.sample()).toBe(10);
+  });
+
+  it("advances the duty waveform at the frequency timer period", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0x40); // duty 01: first position is high
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.write8(NR14_ADDRESS, 0x87); // frequency 2047, period 4 T-cycles
+    expect(pulse.sample()).toBe(15);
+    pulse.tick(4);
+    expect(pulse.sample()).toBe(0);
+  });
+
+  it("decrements and expires an enabled length counter", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0x3f); // length = 1
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR14_ADDRESS, 0xc0);
+    expect(pulse.isEnabled()).toBe(true);
+    pulse.clockLength();
+    expect(pulse.getLengthCounter()).toBe(0);
+    expect(pulse.isEnabled()).toBe(false);
+  });
+
+  it("does not decrement length when length control is disabled", () => {
+    const pulse = makePulse();
+    const before = pulse.getLengthCounter();
+    pulse.clockLength();
+    expect(pulse.getLengthCounter()).toBe(before);
+  });
+
+  it("increases frequency when positive sweep expires", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x11); // period 1, shift 1
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 100);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.clockSweep();
+    expect(pulse.getFrequency()).toBe(150);
+  });
+
+  it("decreases frequency when negative sweep expires", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x19); // period 1, negate, shift 1
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 100);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.clockSweep();
+    expect(pulse.getFrequency()).toBe(50);
+  });
+
+  it("disables the channel when sweep overflows 11-bit frequency", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x11);
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 0xf0);
+    pulse.write8(NR14_ADDRESS, 0x87); // 0x7f0 + 0x3f8 overflows
+    expect(pulse.isEnabled()).toBe(false);
+  });
+
+  it("disables after a used negate sweep is changed to addition", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x19);
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 100);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.clockSweep();
+    expect(pulse.isEnabled()).toBe(true);
+    pulse.write8(NR10_ADDRESS, 0x11);
+    expect(pulse.isEnabled()).toBe(false);
+  });
+
+  it("clocks volume envelope in the selected direction", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0x80);
+    pulse.write8(NR12_ADDRESS, 0x91); // start 9, increase, period 1
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(10);
+  });
+
+  it("rejects invalid cycle counts", () => {
+    const pulse = new DmgPulse1();
+    expect(() => pulse.tick(-1)).toThrow(RangeError);
+    expect(() => pulse.tick(1.5)).toThrow(RangeError);
+  });
+});
