@@ -123,7 +123,7 @@ describe("DMG Pulse 1 channel", () => {
     pulse.tick(4 * 7);
     expect(pulse.sample()).toBe(15);
     pulse.tick(2); // two low timer bits remain
-    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.write8(NR14_ADDRESS, 0x87);
     pulse.tick(4);
     expect(pulse.sample()).toBe(15); // timer has not expired yet
     pulse.tick(2);
