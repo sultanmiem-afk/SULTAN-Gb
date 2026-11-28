@@ -143,6 +143,26 @@ describe("DmgPpuScanlineRenderer", () => {
     renderer.finishScanline();
   });
 
+  it("keeps a lower-priority overlapping sprite hidden behind the top sprite", () => {
+    const { registers, vram, oam, renderer } = setup();
+    setSolidTile(vram, 1, 1);
+    setSolidTile(vram, 2, 2);
+    setSolidTile(vram, 3, 3);
+    registers.write8(R.LCDC, 0x93);
+    // Same X: OAM entry 0 wins. Its behind-BG flag must still block entry 1.
+    for (const [base, tile, flags] of [[0xfe00, 2, 0x80], [0xfe04, 3, 0]]) {
+      oam.write8(base, 16);
+      oam.write8(base + 1, 8);
+      oam.write8(base + 2, tile);
+      oam.write8(base + 3, flags);
+    }
+    renderer.beginScanline(0, 0);
+    let guard = 0;
+    while (!renderer.stepScanlineDot() && guard < 1000) guard += 1;
+    expect(renderer.framebuffer[0]).toBe(0);
+    renderer.finishScanline();
+  });
+
   it("rejects scanlines outside the visible display", () => {
     const { renderer } = setup();
     expect(() => renderer.renderScanline(-1)).toThrow(RangeError);
