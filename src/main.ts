@@ -15,7 +15,20 @@ app.innerHTML = `
       <span class="hardware-tag">DMG · 8-BIT</span>
     </header>
 
-    <section class="workspace">
+    <section class="library-view" id="library-view">
+      <div class="library-intro">
+        <span class="eyebrow">360BOY GAME LIBRARY</span>
+        <h2>مكتبة ألعابك</h2>
+        <p id="folder-description">اختر مجلد الألعاب لعرض ملفاتك وتشغيلها.</p>
+        <button class="load-button" id="choose-folder" type="button">اختيار مجلد الألعاب</button>
+        <input id="folder-input" type="file" webkitdirectory directory multiple accept=".gb,.png,.jpg,.jpeg,.webp" />
+        <small>أنشئ مجلدًا باسم 360Boy Games وانقل إليه ألعاب GB. يمكن إضافة صورة غلاف باسم ملف اللعبة.</small>
+      </div>
+      <div class="library-toolbar"><span class="eyebrow" id="library-count">NO GAMES FOUND</span><button id="change-folder" type="button">تغيير المجلد</button></div>
+      <div class="game-grid" id="game-grid"></div>
+      <p id="library-status" class="status">لم يتم اختيار مجلد بعد.</p>
+    </section>
+    <section class="workspace" id="workspace">
       <section class="console-panel" aria-label="Game Boy console">
         <div class="screen-frame">
           <div class="screen-bezel">
@@ -227,6 +240,10 @@ input.addEventListener("change", async () => {
     rtcPreviousTime = performance.now();
     cycleBudget = 0;
     message.hidden = true;
+    libraryView.hidden = true;
+    workspace.classList.add("playing");
+    document.querySelector("#app-shell")!.classList.add("game-mode");
+    try { await screen.orientation?.lock("landscape"); } catch {}
     pauseButton.disabled = false;
     resetButton.disabled = false;
     saveButton.disabled = false;
@@ -245,6 +262,86 @@ input.addEventListener("change", async () => {
     setStatus("LOAD ERROR: " + (error instanceof Error ? error.message : String(error)));
   }
 });
+
+
+const folderInput = document.querySelector<HTMLInputElement>("#folder-input")!;
+const libraryView = document.querySelector<HTMLElement>("#library-view")!;
+const workspace = document.querySelector<HTMLElement>("#workspace")!;
+const gameGrid = document.querySelector<HTMLDivElement>("#game-grid")!;
+const libraryStatus = document.querySelector<HTMLElement>("#library-status")!;
+type DirEntry = { name: string; kind: string; getFile(): Promise<File>; values(): AsyncIterableIterator<DirEntry> };
+type DirHandle = { name: string; values(): AsyncIterableIterator<DirEntry>; queryPermission(o:{mode:string}):Promise<string>; requestPermission(o:{mode:string}):Promise<string> };
+type DirPickerWindow = Window & { showDirectoryPicker?: () => Promise<DirHandle> };
+let chosenDirectory: DirHandle | null = null;
+const releaseDates: Record<string,string> = {
+  "SUPER MARIO LAND":"1989-04-21","TETRIS":"1989-06-14","DR. MARIO":"1990-07-27",
+  "THE LEGEND OF ZELDA":"1993-06-06","KIRBY'S DREAM LAND":"1992-04-27",
+  "METROID II":"1991-11-21","DONKEY KONG":"1994-06-14"
+};
+function libraryCover(title: string): string {
+  const safe = title.replace(/[<>&"]/g,"").slice(0,24);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="380"><rect width="300" height="380" rx="18" fill="#263d25"/><rect x="18" y="18" width="264" height="344" rx="12" fill="none" stroke="#b9d59a"/><text x="150" y="62" fill="#d7efbd" font-size="24" text-anchor="middle" font-family="monospace">360Boy</text><rect x="48" y="95" width="204" height="170" rx="10" fill="#9bbc0f"/><path d="M88 220h124M105 185h90M125 150h50" stroke="#263d16" stroke-width="12" stroke-linecap="round"/><text x="150" y="310" fill="#f0f4e8" font-size="16" text-anchor="middle" font-family="monospace">'+safe+'</text><text x="150" y="340" fill="#b9d59a" font-size="11" text-anchor="middle">GAME BOY · DMG</text></svg>';
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+function parseGameTitle(file: File, bytes: Uint8Array): string {
+  let title = "";
+  for(let i=0x134;i<0x144&&bytes[i]!==0;i++) title += String.fromCharCode(bytes[i]);
+  return title.trim() || file.name.replace(/\.gb$/i,"");
+}
+function releaseLabel(title: string): string {
+  const date = releaseDates[title.trim().toUpperCase()];
+  return date ? new Date(date+"T00:00:00").toLocaleDateString("ar-SA",{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}) : "تاريخ الإصدار غير متوفر";
+}
+function showGames(files: File[], folderName: string): void {
+  gameGrid.replaceChildren();
+  const roms = files.filter(file => /\.gb$/i.test(file.name));
+  document.querySelector("#folder-description")!.textContent = "المجلد: "+folderName+" · اختر لعبة للبدء.";
+  document.querySelector("#library-count")!.textContent = roms.length+" GAME(S)";
+  for(const file of roms) {
+    const card=document.createElement("button"); card.type="button"; card.className="game-card";
+    const title=parseGameTitle(file,new Uint8Array(0)); 
+    const coverFile=files.find(item => new RegExp("^"+file.name.replace(/\.gb$/i,"").replace(/[.*+?^${}()|[\]\\]/g,"\\saveButton.addEventListener("click", () => {")+"\\.(png|jpe?g|webp)$","i").test(item.name));
+    const img=document.createElement("img"); img.className="game-cover"; img.alt="غلاف "+title; img.src=coverFile?URL.createObjectURL(coverFile):libraryCover(title);
+    const name=document.createElement("strong"); name.textContent=title;
+    const date=document.createElement("small"); date.textContent=releaseLabel(title);
+    card.append(img,name,date);
+    card.addEventListener("click",()=>{ const transfer=new DataTransfer(); transfer.items.add(file); input.files=transfer.files; input.dispatchEvent(new Event("change",{bubbles:true})); });
+    gameGrid.append(card);
+  }
+  libraryStatus.textContent = roms.length ? "تم فحص المجلد. اختر لعبة لبدء التشغيل." : "لم يتم العثور على ملفات .gb.";
+}
+async function saveFolderHandle(handle: DirHandle): Promise<void> {
+  try {
+    const db=await new Promise<IDBDatabase>((resolve,reject)=>{const q=indexedDB.open("360boy-library",1);q.onupgradeneeded=()=>q.result.createObjectStore("settings");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+    await new Promise<void>((resolve,reject)=>{const tx=db.transaction("settings","readwrite");tx.objectStore("settings").put(handle,"games-folder");tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);}); db.close();
+  } catch { /* folder access remains available for this session */ }
+}
+async function scanFolder(handle: DirHandle): Promise<void> {
+  const files:File[]=[];
+  for await(const entry of handle.values()) if(entry.kind==="file") files.push(await entry.getFile());
+  showGames(files,handle.name);
+}
+async function chooseGamesFolder(): Promise<void> {
+  const picker=(window as DirPickerWindow).showDirectoryPicker;
+  if(picker) {
+    try {
+      const handle=await picker();
+      if(await handle.requestPermission({mode:"read"})!=="granted"){libraryStatus.textContent="إذن قراءة المجلد غير متاح.";return;}
+      chosenDirectory=handle; await saveFolderHandle(handle); await scanFolder(handle);
+    } catch(error) { if((error as DOMException).name!=="AbortError") libraryStatus.textContent="تعذر فتح المجلد: "+String(error); }
+  } else folderInput.click();
+}
+document.querySelector("#choose-folder")!.addEventListener("click",chooseGamesFolder);
+document.querySelector("#change-folder")!.addEventListener("click",chooseGamesFolder);
+folderInput.addEventListener("change",()=>{
+  const files=Array.from(folderInput.files||[]);
+  showGames(files,files[0]?.webkitRelativePath.split("/")[0]||"Games");
+});
+try {
+  const db=await new Promise<IDBDatabase>((resolve,reject)=>{const q=indexedDB.open("360boy-library",1);q.onupgradeneeded=()=>q.result.createObjectStore("settings");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+  const handle=await new Promise<DirHandle|undefined>((resolve,reject)=>{const q=db.transaction("settings").objectStore("settings").get("games-folder");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);}); db.close();
+  if(handle&&await handle.queryPermission({mode:"read"})==="granted"){chosenDirectory=handle;await scanFolder(handle);}
+} catch { /* browsers without persistent folder permissions use the folder picker fallback */ }
 
 saveButton.addEventListener("click", () => {
   if (!machine) return;
