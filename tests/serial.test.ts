@@ -21,6 +21,19 @@ describe("DMG serial port", () => {
     expect(flags.isRequested(InterruptSource.Serial)).toBe(true);
   });
 
+  it("supports externally clocked transfers one bit at a time", () => {
+    const flags = new DmgInterruptFlags();
+    const serial = new DmgSerialPort(flags);
+    serial.write8(0xff01, 0x35);
+    serial.write8(0xff02, 0x80);
+    serial.tick(4096);
+    expect(serial.bitsTransferred).toBe(0);
+    for (const bit of [1,0,1,0,1,0,1,0]) serial.clockExternalBit(bit);
+    expect(serial.read8(0xff01)).toBe(0xaa);
+    expect(serial.isTransferring).toBe(false);
+    expect(flags.isRequested(InterruptSource.Serial)).toBe(true);
+  });
+
   it("preserves partial bit timing and can abort transfer", () => {
     const serial = new DmgSerialPort(new DmgInterruptFlags());
     serial.write8(0xff01, 0);
