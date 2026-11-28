@@ -1,0 +1,128 @@
+import { DmgInterruptFlags, InterruptSource } from "../memory/interrupt-flags";
+import { DmgPpuRegisters } from "./registers";
+
+const DOTS_PER_LINE = 456;
+const OAM_MODE_DOTS = 80;
+const TRANSFER_END_DOT = 252;
+const VISIBLE_LINES = 144;
+const TOTAL_LINES = 154;
+
+/**
+ * DMG LCD timing core.
+ *
+ * Advances in PPU dots (one dot per 4.194304 MHz clock). Rendering and
+ * variable Mode-3 penalties are deliberately separate; this timing unit
+ * models the baseline 456-dot scanline and 154-line frame.
+ */
+export class DmgPpuTiming {
+  private dotInLine = 0;
+  private lcdWasEnabled = false;
+  private statInterruptLine = false;
+
+  constructor(
+    private readonly registers: DmgPpuRegisters,
+    private readonly interrupts: DmgInterruptFlags,
+  ) {}
+
+  get currentDot(): number {
+    return this.dotInLine;
+  }
+
+  /** Advance the PPU by an integer number of LCD dots. */
+  step(dots: number): void {
+    if (!Number.isInteger(dots) || dots < 0) {
+      throw new RangeError(`Invalid PPU dot count: ${dots}.`);
+    }
+
+    this.synchronizeLcdState();
+    if (!this.lcdWasEnabled || dots === 0) return;
+
+    let remaining = dots;
+    while (remaining > 0) {
+      const line = this.registers.ly;
+      const nextBoundary =
+        line >= VISIBLE_LINES
+          ? DOTS_PER_LINE
+          : this.dotInLine < OAM_MODE_DOTS
+            ? OAM_MODE_DOTS
+            : this.dotInLine < TRANSFER_END_DOT
+              ? TRANSFER_END_DOT
+              : DOTS_PER_LINE;
+
+      const advance = Math.min(remaining, nextBoundary - this.dotInLine);
+      this.dotInLine += advance;
+      remaining -= advance;
+
+      if (this.dotInLine === nextBoundary) {
+        this.handleBoundary(nextBoundary);
+      }
+    }
+  }
+
+  private synchronizeLcdState(): void {
+    const enabled = this.registers.lcdEnabled;
+    if (enabled === this.lcdWasEnabled) return;
+
+    this.lcdWasEnabled = enabled;
+    this.dotInLine = 0;
+
+    if (enabled) {
+      this.registers.setScanline(0);
+      this.registers.setMode(2);
+      this.updateStatInterruptLine();
+    } else {
+      this.registers.setScanline(0);
+      this.registers.setMode(0);
+      // LCD disable drops the STAT signal; it must rise again after re-enable.
+      this.statInterruptLine = false;
+    }
+  }
+
+  private handleBoundary(boundary: number): void {
+    if (boundary === OAM_MODE_DOTS) {
+      this.registers.setMode(3);
+    } else if (boundary === TRANSFER_END_DOT) {
+      this.registers.setMode(0);
+    } else {
+      this.dotInLine = 0;
+      const nextLine = (this.registers.ly + 1) % TOTAL_LINES;
+      this.registers.setScanline(nextLine);
+
+      if (nextLine === VISIBLE_LINES) {
+        this.registers.setMode(1);
+        this.interrupts.request(InterruptSource.VBlank);
+      } else if (nextLine < VISIBLE_LINES) {
+        this.registers.setMode(2);
+      } else {
+        this.registers.setMode(1);
+      }
+    }
+
+    this.updateStatInterruptLine();
+  }
+
+  /**
+   * STAT is a single wired-OR interrupt signal. Request LCD STAT only on its
+   * low-to-high edge, not once for every enabled source independently.
+   */
+  private updateStatInterruptLine(): void {
+    if (!this.lcdWasEnabled) {
+      this.statInterruptLine = false;
+      return;
+    }
+
+    const stat = this.registers.read8(0xff41);
+    const mode = stat & 0x03;
+    const coincidence = (stat & 0x04) !== 0;
+    const signal =
+      ((mode === 0) && (stat & 0x08) !== 0) ||
+      ((mode === 1) && (stat & 0x10) !== 0) ||
+      ((mode === 2) && (stat & 0x20) !== 0) ||
+      (coincidence && (stat & 0x40) !== 0);
+
+    if (signal && !this.statInterruptLine) {
+      this.interrupts.request(InterruptSource.LcdStat);
+    }
+    this.statInterruptLine = signal;
+  }
+}
