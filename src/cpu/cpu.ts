@@ -42,8 +42,9 @@ export class DmgCpu {
   step(): number {
     const pending = this.pendingInterrupts();
     if (this.stopped) {
-      // STOP is released by a pending enabled interrupt/keypad wake request.
-      if (pending === 0) return this.finish(4);
+      // DMG STOP wakes on the joypad request line, independently of IE.
+      const requested = this.options.interruptFlags?.getPendingMask() ?? this.bus.read8(0xff0f);
+      if ((requested & (1 << InterruptSource.Joypad)) === 0) return this.finish(4);
       this.stopped = false;
     }
     if (this.halted) {
@@ -276,22 +277,5 @@ export class DmgCpu {
     this.registers.f = (halfCarry ? CpuFlag.H : 0) | (carry ? CpuFlag.C : 0);
     return result;
   }
-  private pendingInterrupts(): number {
-    return (this.options.interruptFlags?.getPendingMask() ?? 0) &
-      (this.options.interruptEnable?.getEnabledMask() ?? 0) & 0x1f;
-  }
-
-  private serviceInterrupt(pending: number): number {
-    let bit = 0;
-    while (((pending >>> bit) & 1) === 0) bit += 1;
-    this.ime = false;
-    this.imeDelay = 0;
-    this.halted = false;
-    this.options.interruptFlags?.clear(bit as InterruptSource);
-    this.push16(this.registers.pc);
-    this.registers.pc = 0x40 + bit * 8;
-    return this.finish(20);
-  }
-
   private finish(cycles: number): number { this.cyclesValue += cycles; this.options.advanceHardware?.(cycles); return cycles; }
 }
