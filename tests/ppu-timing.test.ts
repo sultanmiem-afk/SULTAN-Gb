@@ -110,6 +110,24 @@ describe("DmgPpuTiming", () => {
     expect(timing.currentDot).toBe(253);
   });
 
+  it("extends Mode 3 by the estimated sprite fetch penalty", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const vram = new DmgVideoRam();
+    const oam = new DmgOam();
+    const renderer = new DmgPpuScanlineRenderer(registers, vram, oam);
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+    registers.write8(R.LCDC, 0x93);
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 13); // six-dot fetch penalty at SCX=0
+
+    timing.step(257);
+    expect(registers.mode).toBe(3);
+    timing.step(1);
+    expect(registers.mode).toBe(0);
+    expect(timing.currentDot).toBe(258);
+  });
+
   it("keeps the framebuffer unchanged until the Mode 3 transfer completes", () => {
     const registers = new DmgPpuRegisters();
     const interrupts = new DmgInterruptFlags();
