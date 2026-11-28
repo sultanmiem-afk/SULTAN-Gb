@@ -133,6 +133,10 @@ export class DmgPulse2 implements MemoryMappedDevice {
     return this.lengthCounter;
   }
 
+  getEnvelopeVolume(): number {
+    return this.envelopeVolume;
+  }
+
   private trigger(): void {
     this.enabled = this.isDacEnabled();
     if (this.lengthCounter === 0) this.lengthCounter = 64;
