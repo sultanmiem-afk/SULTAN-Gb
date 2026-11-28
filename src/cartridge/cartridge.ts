@@ -213,6 +213,12 @@ export class DmgCartridge implements MemoryMappedDevice {
         else if (address < 0x6000) this.mbc1BankHigh = value & 0x03;
         else this.mbc1Mode = value & 1;
         return;
+      case "MBC2":
+        if (address < 0x4000) {
+          if ((address & 0x0100) === 0) this.ramEnabled = (value & 0x0f) === 0x0a;
+          else this.mbc2RomBank = (value & 0x0f) || 1;
+        }
+        return;
       case "MBC3":
         if (address < 0x2000) this.ramEnabled = (value & 0x0f) === 0x0a;
         else if (address < 0x4000) this.mbc3RomBank = (value & 0x7f) || 1;
@@ -236,7 +242,8 @@ export class DmgCartridge implements MemoryMappedDevice {
 
   private readExternal(offset: number): number {
     if ((this.header.mapper !== "ROM_ONLY" && !this.ramEnabled) || (this.ram.length === 0 && this.header.mapper !== "MBC3")) return 0xff;
-    if (this.header.mapper === "MBC2") return 0xf0 | (this.ram[offset & 0x01ff] & 0x0f);\n    if (this.header.mapper === "MBC3" && this.mbc3Selection >= 0x08 && this.mbc3Selection <= 0x0c) {
+    if (this.header.mapper === "MBC2") return 0xf0 | (this.ram[offset & 0x01ff] & 0x0f);
+    if (this.header.mapper === "MBC3" && this.mbc3Selection >= 0x08 && this.mbc3Selection <= 0x0c) {
       if (!this.header.hasRtc) return 0xff;
       const regs = this.rtcLatched ? this.latchedRtc : this.rtc;
       return regs[this.mbc3Selection - 0x08];
