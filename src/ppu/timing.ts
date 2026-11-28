@@ -1,5 +1,6 @@
 import { DmgInterruptFlags, InterruptSource } from "../memory/interrupt-flags";
 import { DmgPpuRegisters } from "./registers";
+import { DmgPpuScanlineRenderer } from "./scanline-renderer";
 
 const DOTS_PER_LINE = 456;
 const OAM_MODE_DOTS = 80;
@@ -10,22 +11,35 @@ const TOTAL_LINES = 154;
 /**
  * DMG LCD timing core.
  *
- * Advances in PPU dots (one dot per 4.194304 MHz clock). Rendering and
- * variable Mode-3 penalties are deliberately separate; this timing unit
- * models the baseline 456-dot scanline and 154-line frame.
+ * Advances in PPU dots (one dot per 4.194304 MHz clock). The renderer's
+ * BG/window fetcher, FIFO output, and modeled sprite stalls are clocked from
+ * the live Mode-3 loop that also controls LCD modes and interrupts.
+ *
+ * Fine SCX discard, window restarts, and sprite stalls extend Mode 3 from
+ * actual pipeline work. Sub-dot CPU bus timing and mid-scanline register
+ * effects still require further hardware-accuracy work.
  */
 export class DmgPpuTiming {
   private dotInLine = 0;
   private lcdWasEnabled = false;
   private statInterruptLine = false;
+  private windowLine = 0;
+  private frameCount = 0;
+  private mode3EndDot = TRANSFER_END_DOT;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
     private readonly interrupts: DmgInterruptFlags,
+    private readonly renderer?: DmgPpuScanlineRenderer,
   ) {}
 
   get currentDot(): number {
     return this.dotInLine;
+  }
+
+  /** Number of completed visible frames, incremented when VBlank begins. */
+  get frame(): number {
+    return this.frameCount;
   }
 
   /** Advance the PPU by an integer number of LCD dots. */
@@ -44,22 +58,39 @@ export class DmgPpuTiming {
     let remaining = dots;
     while (remaining > 0) {
       const line = this.registers.ly;
+
+      // Mode 3 is advanced dot-by-dot so FIFO output reaches the framebuffer
+      // at the actual pixel position rather than being rendered ahead of time.
+      if (line < VISIBLE_LINES && this.registers.mode === 3 && this.renderer) {
+        this.dotInLine += 1;
+        remaining -= 1;
+        const complete = this.renderer.stepScanlineDot();
+        if (complete) {
+          if (this.mode3EndDot < 0) {
+            this.mode3EndDot = Math.max(TRANSFER_END_DOT, this.dotInLine);
+          }
+          if (this.dotInLine >= this.mode3EndDot) this.finishMode3();
+        }
+        if (this.dotInLine >= DOTS_PER_LINE && this.registers.mode === 3) {
+          throw new Error("PPU Mode 3 exceeded the visible scanline budget.");
+        }
+        continue;
+      }
+
       const nextBoundary =
         line >= VISIBLE_LINES
           ? DOTS_PER_LINE
           : this.dotInLine < OAM_MODE_DOTS
             ? OAM_MODE_DOTS
-            : this.dotInLine < TRANSFER_END_DOT
-              ? TRANSFER_END_DOT
+            : this.dotInLine < this.mode3EndDot
+              ? this.mode3EndDot
               : DOTS_PER_LINE;
 
       const advance = Math.min(remaining, nextBoundary - this.dotInLine);
       this.dotInLine += advance;
       remaining -= advance;
 
-      if (this.dotInLine === nextBoundary) {
-        this.handleBoundary(nextBoundary);
-      }
+      if (this.dotInLine === nextBoundary) this.handleBoundary(nextBoundary);
     }
   }
 
@@ -69,6 +100,9 @@ export class DmgPpuTiming {
 
     this.lcdWasEnabled = enabled;
     this.dotInLine = 0;
+    this.windowLine = 0;
+    this.mode3EndDot = TRANSFER_END_DOT;
+    this.renderer?.abortScanline();
 
     if (enabled) {
       this.registers.setScanline(0);
@@ -84,15 +118,25 @@ export class DmgPpuTiming {
 
   private handleBoundary(boundary: number): void {
     if (boundary === OAM_MODE_DOTS) {
+      const line = this.registers.ly;
+      if (line < VISIBLE_LINES && this.renderer) {
+        this.renderer.beginScanline(line, this.windowLine);
+        // The end dot is set once the streaming pixel pipeline emits X=159.
+        this.mode3EndDot = -1;
+      } else {
+        this.mode3EndDot = TRANSFER_END_DOT;
+      }
       this.registers.setMode(3);
-    } else if (boundary === TRANSFER_END_DOT) {
-      this.registers.setMode(0);
+    } else if (boundary === this.mode3EndDot) {
+      this.finishMode3();
     } else {
       this.dotInLine = 0;
+      this.mode3EndDot = TRANSFER_END_DOT;
       const nextLine = (this.registers.ly + 1) % TOTAL_LINES;
       this.registers.setScanline(nextLine);
 
       if (nextLine === VISIBLE_LINES) {
+        this.frameCount += 1;
         this.registers.setMode(1);
         this.interrupts.request(InterruptSource.VBlank);
       } else if (nextLine < VISIBLE_LINES) {
@@ -102,6 +146,16 @@ export class DmgPpuTiming {
       }
     }
 
+    this.updateStatInterruptLine();
+  }
+
+  private finishMode3(): void {
+    const line = this.registers.ly;
+    if (line < VISIBLE_LINES && this.renderer) {
+      if (this.renderer.finishScanline()) this.windowLine += 1;
+    }
+    this.mode3EndDot = TRANSFER_END_DOT;
+    this.registers.setMode(0);
     this.updateStatInterruptLine();
   }
 

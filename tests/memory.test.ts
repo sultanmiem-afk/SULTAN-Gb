@@ -14,6 +14,7 @@ import { DmgOam } from "../src/memory/oam";
 import { DmgVideoRam } from "../src/memory/video-ram";
 import { DmgWorkRam } from "../src/memory/work-ram";
 import { DmgTimer, DIV_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS, TAC_ADDRESS } from "../src/memory/timer";
+import { DmgPpuRegisters } from "../src/ppu/registers";
 
 function createDevice(initial = 0): MemoryMappedDevice & { read: ReturnType<typeof vi.fn>; write: ReturnType<typeof vi.fn> } {
   let value = initial;
@@ -163,6 +164,7 @@ describe("DMG memory bus integration", () => {
   function makeBus() {
     const cartridge = createDevice();
     const videoRam = new DmgVideoRam();
+    const ppuRegisters = new DmgPpuRegisters();
     const workRam = new DmgWorkRam();
     const oam = new DmgOam();
     const unusable = createDevice(0xff);
@@ -178,7 +180,7 @@ describe("DMG memory bus integration", () => {
       cartridge, videoRam, workRam, oam, unusable, io,
       interruptFlags: flags, highRam, interruptEnable: enable,
     };
-    return { bus: new DmgMemoryBus(devices), workRam, fallback, flags, enable, timer };
+    return { bus: new DmgMemoryBus(devices, ppuRegisters), workRam, videoRam, oam, ppuRegisters, fallback, flags, enable, timer };
   }
 
   it("routes RAM devices and aliases echo RAM to WRAM", () => {
@@ -191,6 +193,29 @@ describe("DMG memory bus integration", () => {
     expect(bus.read8(0xfe00)).toBe(0x99);
     bus.write8(0xff80, 0xaa);
     expect(bus.read8(0xff80)).toBe(0xaa);
+  });
+
+  it("enforces PPU VRAM/OAM restrictions through CPU bus mappings", () => {
+    const { bus, videoRam, oam, ppuRegisters } = makeBus();
+    videoRam.write8(0x8000, 0x45);
+    oam.write8(0xfe00, 0x67);
+    ppuRegisters.write8(0xff40, 0x80);
+
+    ppuRegisters.setMode(3);
+    expect(bus.read8(0x8000)).toBe(0xff);
+    expect(bus.read8(0xfe00)).toBe(0xff);
+    expect(bus.read8ForDma(0x8000)).toBe(0x45);
+    expect(bus.read8ForDma(0xfe00)).toBe(0x67);
+    bus.write8(0x8000, 0x99);
+    bus.write8(0xfe00, 0xaa);
+    expect(videoRam.read8(0x8000)).toBe(0x45);
+    expect(oam.read8(0xfe00)).toBe(0x67);
+
+    ppuRegisters.setMode(2);
+    expect(bus.read8(0x8000)).toBe(0x45);
+    expect(bus.read8(0xfe00)).toBe(0xff);
+    ppuRegisters.setMode(0);
+    expect(bus.read8(0xfe00)).toBe(0x67);
   });
 
   it("routes IF and IE to their dedicated devices", () => {
