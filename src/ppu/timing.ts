@@ -105,12 +105,16 @@ export class DmgPpuTiming {
         // Mode 3 cannot be shorter than the DMG baseline; fine scroll and
         // window restarts add fetch/output work on top of that baseline.
         this.mode3EndDot = OAM_MODE_DOTS + Math.max(172, backgroundDots);
-        if (this.isWindowVisibleOnLine(line)) this.windowLine += 1;
       } else {
         this.mode3EndDot = TRANSFER_END_DOT;
       }
       this.registers.setMode(3);
     } else if (boundary === this.mode3EndDot) {
+      const line = this.registers.ly;
+      if (line < VISIBLE_LINES && this.renderer) {
+        this.renderer.renderScanline(line, this.windowLine);
+        if (this.isWindowVisibleOnLine(line)) this.windowLine += 1;
+      }
       this.registers.setMode(0);
     } else {
       this.dotInLine = 0;
