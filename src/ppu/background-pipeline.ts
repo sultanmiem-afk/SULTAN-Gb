@@ -45,7 +45,7 @@ export class DmgBackgroundPixelPipeline {
   get didStartWindow(): boolean { return this.windowStarted; }
   get dots(): number { return this.dotCount; }
   get emittedPixels(): number { return this.screenX; }
-  get spriteFetchReady(): boolean { return this.dotCount >= 12; }
+  get spriteFetchReady(): boolean { return this.bgEnabled ? this.dotCount >= 11 : this.dotCount >= 12; }
   get colorIds(): Uint8Array { return this.output.slice(); }
 
   beginLine(line: number, windowLine = line): void {
@@ -62,11 +62,11 @@ export class DmgBackgroundPixelPipeline {
     this.fifo.clear();
     this.screenX = 0;
     this.dotCount = 0;
-    this.startupDelay = this.bgEnabled ? 6 : 12;
     this.windowRestartDelay = 0;
     this.windowStarted = false;
     const lcdc = this.registers.read8(R.LCDC);
     this.bgEnabled = (lcdc & 0x01) !== 0;
+    this.startupDelay = this.bgEnabled ? 6 : 12;
     this.windowOrigin = this.registers.read8(R.WX) - 7;
     this.windowStart = Math.max(0, this.windowOrigin);
     this.windowEnabled = this.bgEnabled && (lcdc & 0x20) !== 0 &&
