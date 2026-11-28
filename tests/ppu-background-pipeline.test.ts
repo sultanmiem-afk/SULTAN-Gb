@@ -69,7 +69,7 @@ describe("DmgBackgroundPixelPipeline", () => {
 
   it("draws the final window pixel when WX is 166 and disables it at WX 167", () => {
     const { registers, vram, pipeline } = setup();
-    registers.write8(R.LCDC, 0xb1);
+    registers.write8(R.LCDC, 0xf1);
     registers.write8(R.WY, 0);
     setSolidTile(vram, 1, 1);
     setSolidTile(vram, 2, 3);
