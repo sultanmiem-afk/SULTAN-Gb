@@ -338,6 +338,7 @@ type NativeGame = { name: string; uri: string; size: number };
 type SafFolderPickerPlugin = {
   pickFolder(): Promise<{ name: string; uri: string; games: NativeGame[] }>;
   readGame(options: { uri: string }): Promise<{ base64: string }>;
+  getSavedFolder(): Promise<{ name?: string; uri?: string; games?: NativeGame[] }>;
 };
 const SafFolderPicker = registerPlugin<SafFolderPickerPlugin>("SafFolderPicker");
 async function loadNativeGame(game: NativeGame): Promise<void> {
@@ -486,6 +487,17 @@ async function restoreSavedGamesFolder(): Promise<void> {
   }
 }
 void restoreSavedGamesFolder();
+
+// Android may recreate the WebView while the system folder picker is open.
+// Restore the SAF selection from native persistent storage on every app launch.
+if (Capacitor.isNativePlatform()) {
+  void SafFolderPicker.getSavedFolder().then(selected => {
+    if (selected.name) void showNativeGames(selected.games ?? [], selected.name);
+  }).catch(error => {
+    libraryStatus.textContent = "تعذرت استعادة مجلد الألعاب: " +
+      (error instanceof Error ? error.message : String(error));
+  });
+}
 
 saveButton.addEventListener("click", () => {
   if (!machine) return;
