@@ -1,4 +1,5 @@
 name: Android APK
+# Produces an unsigned debug APK for device testing.
 
 on:
   push:
