@@ -1,5 +1,6 @@
 import type { MemoryMappedDevice } from "../memory/memory-device";
 import { DmgPpuRegisters, PPU_REGISTER_ADDRESSES as R } from "./registers";
+import { DmgBackgroundPixelPipeline } from "./background-pipeline";
 
 export const DMG_SCREEN_WIDTH = 160;
 export const DMG_SCREEN_HEIGHT = 144;
@@ -55,24 +56,12 @@ export class DmgPpuScanlineRenderer {
 
     const lcdc = this.registers.read8(R.LCDC);
     const lineOffset = line * DMG_SCREEN_WIDTH;
-    const bgEnabled = (lcdc & 0x01) !== 0;
-    const windowEnabled = bgEnabled && (lcdc & 0x20) !== 0;
-    const bgMap = (lcdc & 0x08) !== 0 ? TILE_MAP_1 : TILE_MAP_0;
-    const windowMap = (lcdc & 0x40) !== 0 ? TILE_MAP_1 : TILE_MAP_0;
-    const scx = this.registers.read8(R.SCX);
-    const scy = this.registers.read8(R.SCY);
-    const wy = this.registers.read8(R.WY);
-    const wx = this.registers.read8(R.WX) - 7;
     const bgp = this.registers.read8(R.BGP);
+    const background = new DmgBackgroundPixelPipeline(this.registers, this.vram)
+      .renderLine(line, windowLine);
 
     for (let x = 0; x < DMG_SCREEN_WIDTH; x += 1) {
-      let colorId = 0;
-      if (bgEnabled) {
-        colorId = this.tilePixel(bgMap, (x + scx) & 0xff, (line + scy) & 0xff, lcdc);
-        if (windowEnabled && line >= wy && x >= wx) {
-          colorId = this.tilePixel(windowMap, x - wx, windowLine, lcdc);
-        }
-      }
+      const colorId = background.colorIds[x];
       this.backgroundColorIds[x] = colorId;
       this.framebuffer[lineOffset + x] = this.mapShade(bgp, colorId);
     }
