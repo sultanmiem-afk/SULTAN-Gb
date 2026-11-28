@@ -85,6 +85,28 @@ describe("DmgPpuScanlineRenderer", () => {
     expect(renderer.framebuffer[0]).toBe(1);
   });
 
+  it("estimates sprite fetch penalty from X alignment and selected OAM entries", () => {
+    const { registers, oam, renderer } = setup();
+    registers.write8(R.LCDC, 0x93);
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 13); // screen X=5 => six-dot fetch penalty
+    expect(renderer.measureSpriteFetchPenalty(0)).toBe(6);
+    registers.write8(R.SCX, 1);
+    expect(renderer.measureSpriteFetchPenalty(0)).toBe(11);
+  });
+
+  it("does not charge sprite fetch time when OBJ is disabled or X is invisible", () => {
+    const { registers, oam, renderer } = setup();
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 13);
+    expect(renderer.measureSpriteFetchPenalty(0)).toBe(0);
+    registers.write8(R.LCDC, 0x93);
+    oam.write8(0xfe01, 0);
+    expect(renderer.measureSpriteFetchPenalty(0)).toBe(0);
+    oam.write8(0xfe01, 168);
+    expect(renderer.measureSpriteFetchPenalty(0)).toBe(0);
+  });
+
   it("rejects scanlines outside the visible display", () => {
     const { renderer } = setup();
     expect(() => renderer.renderScanline(-1)).toThrow(RangeError);
