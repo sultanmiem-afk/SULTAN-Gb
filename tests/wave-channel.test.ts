@@ -60,6 +60,35 @@ describe("DMG Wave RAM", () => {
     }
   });
 
+
+  it("aliases active Wave RAM reads to the byte currently being played", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(WAVE_RAM_START, 0x12);
+    wave.write8(WAVE_RAM_START + 1, 0xab);
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR33_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0x87);
+    expect(wave.read8(WAVE_RAM_START + 15)).toBe(0x12);
+    wave.tick(2);
+    expect(wave.read8(WAVE_RAM_START + 8)).toBe(0x12);
+    wave.tick(2);
+    expect(wave.read8(WAVE_RAM_START)).toBe(0xab);
+  });
+
+  it("aliases active Wave RAM writes to the currently played byte", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(WAVE_RAM_START, 0x12);
+    wave.write8(WAVE_RAM_START + 1, 0xab);
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR33_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0x87);
+    wave.write8(WAVE_RAM_END, 0x56);
+    expect(wave.read8(WAVE_RAM_START)).toBe(0x56);
+    wave.write8(NR30_ADDRESS, 0);
+    expect(wave.read8(WAVE_RAM_START)).toBe(0x56);
+    expect(wave.read8(WAVE_RAM_START + 1)).toBe(0xab);
+  });
+
   it("rejects invalid wave RAM bytes", () => {
     const wave = new DmgWaveChannel();
     expect(() => wave.write8(WAVE_RAM_START, -1)).toThrow(RangeError);
