@@ -62,6 +62,18 @@ describe("DMG cartridge", () => {
     expect(restored.read8(0xa123)).toBe(0x5a);
   });
 
+  it("supports MBC2 address-line banking and 512x4-bit mirrored RAM", () => {
+    const cart = new DmgCartridge(makeRom(4, 0x05));
+    cart.write8(0x2100, 2);
+    expect(cart.read8(0x4000)).toBe(2);
+    cart.write8(0x0000, 0x0a);
+    cart.write8(0xa000, 0xab);
+    expect(cart.read8(0xa000)).toBe(0xfb);
+    expect(cart.read8(0xa200)).toBe(0xfb);
+    cart.write8(0x0000, 0);
+    expect(cart.read8(0xa000)).toBe(0xff);
+  });
+
   it("switches MBC3 ROM banks and latches its RTC registers", () => {
     const cart = new DmgCartridge(makeRom(4, 0x0f));
     cart.write8(0x2000, 2);
