@@ -17,6 +17,7 @@ export type MemoryRegion =
   | "sprite-attribute-memory"
   | "unusable"
   | "io-registers"
+  | "interrupt-flags"
   | "high-ram"
   | "interrupt-enable";
 
@@ -76,9 +77,21 @@ export const ADDRESS_MAP: readonly AddressRange[] = [
   },
   {
     start: 0xff00,
+    end: 0xff0e,
+    region: "io-registers",
+    description: "Hardware I/O registers before IF",
+  },
+  {
+    start: 0xff0f,
+    end: 0xff0f,
+    region: "interrupt-flags",
+    description: "Interrupt Flag register (IF)",
+  },
+  {
+    start: 0xff10,
     end: 0xff7f,
     region: "io-registers",
-    description: "Hardware I/O registers",
+    description: "Hardware I/O registers after IF",
   },
   {
     start: 0xff80,
