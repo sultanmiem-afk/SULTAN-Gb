@@ -20,6 +20,8 @@ for that region. Address classification remains centralized in
   slot in `MemoryBusDevices`.
 - `DmgOam`: concrete 160-byte OAM device connected through the `oam`
   slot in `MemoryBusDevices`.
+- `DmgHighRam`: concrete 127-byte HRAM device connected through the
+  `highRam` slot in `MemoryBusDevices`.
 
 ## Routing
 
@@ -46,6 +48,10 @@ receive it as `workRam: new DmgWorkRam()` when the full device set is assembled.
 `DmgOam` implements the OAM slot with 160 bytes representing 40 four-byte
 sprite entries. The bus can receive it as `oam: new DmgOam()`. PPU access
 restrictions and DMA behavior are not implemented yet.
+
+`DmgHighRam` implements the HRAM slot with one 127-byte array. The bus can
+receive it as `highRam: new DmgHighRam()`. The FFFF Interrupt Enable register
+remains a separate device.
 
 The cartridge device owns both cartridge windows because the mapper controls
 which ROM or external RAM bank is visible. Echo RAM is not a separate memory
