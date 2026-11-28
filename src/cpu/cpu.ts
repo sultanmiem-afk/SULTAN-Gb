@@ -42,7 +42,9 @@ export class DmgCpu {
     if (this.stopped) {
       // DMG STOP wakes on the joypad request line, independently of IE.
       const requested = this.options.interruptFlags?.getPendingMask() ?? this.bus.read8(0xff0f);
-      if ((requested & (1 << InterruptSource.Joypad)) === 0) return this.finish(4);
+      // STOP halts the oscillator: no CPU or peripheral clocks advance
+      // until a joypad request line wakes the processor.
+      if ((requested & (1 << InterruptSource.Joypad)) === 0) return 0;
       this.stopped = false;
     }
     if (this.halted) {
@@ -91,7 +93,13 @@ export class DmgCpu {
         case 0:
           if (y === 0) return 4;
           if (y === 1) { const a = this.fetch16(); this.write16(a, this.registers.sp); return 20; }
-          if (y === 2) { this.fetch8(); this.stopped = true; return 4; }
+          if (y === 2) {
+            this.fetch8();
+            // STOP resets DIV on DMG before suspending the system clock.
+            this.bus.write8(0xff04, 0);
+            this.stopped = true;
+            return 4;
+          }
           if (y === 3) { this.relativeJump(this.signed(this.fetch8())); return 12; }
           { const offset = this.signed(this.fetch8()); if (this.condition(y - 4)) { this.relativeJump(offset); return 12; } return 8; }
         case 1:
