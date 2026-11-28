@@ -17,9 +17,9 @@ const WAVE_RAM_SIZE = 16;
  * tick() advances the channel timer in T-cycles. The APU frame sequencer
  * must call clockLength() on frame-sequencer length steps.
  *
- * On DMG, while the channel is active, wave-RAM accesses are redirected to
- * the byte currently being played. Trigger-time wave-RAM corruption behavior
- * is hardware-specific and intentionally not modeled yet.
+ * DMG wave-RAM access is limited to a short window after a channel sample
+ * fetch. Outside that window reads return 0xFF and writes are ignored.
+ * Retrigger corruption is modeled for the documented DMG cases.
  */
 export class DmgWaveChannel implements MemoryMappedDevice {
   private nr30 = 0;
@@ -33,10 +33,13 @@ export class DmgWaveChannel implements MemoryMappedDevice {
   private frequency = 0;
   private timer = 0;
   private samplePosition = 0;
+  private lastWaveRamReadByte = 0;
+  private waveRamAccessWindow = 0;
 
   read8(address: number): number {
     if (address >= WAVE_RAM_START && address <= WAVE_RAM_END) {
-      return this.waveRam[this.waveRamAccessIndex(address)];
+      const index = this.waveRamAccessIndex(address);
+      return index === null ? 0xff : this.waveRam[index];
     }
 
     switch (address) {
@@ -54,7 +57,8 @@ export class DmgWaveChannel implements MemoryMappedDevice {
     this.assertByte(value);
 
     if (address >= WAVE_RAM_START && address <= WAVE_RAM_END) {
-      this.waveRam[this.waveRamAccessIndex(address)] = value;
+      const index = this.waveRamAccessIndex(address);
+      if (index !== null) this.waveRam[index] = value;
       return;
     }
 
@@ -89,10 +93,13 @@ export class DmgWaveChannel implements MemoryMappedDevice {
     if (!this.enabled) return;
 
     for (let cycle = 0; cycle < tCycles; cycle += 1) {
+      if (this.waveRamAccessWindow > 0) this.waveRamAccessWindow -= 1;
       if (this.timer > 0) this.timer -= 1;
       if (this.timer === 0) {
         this.timer = this.periodInTCycles();
         this.samplePosition = (this.samplePosition + 1) & 0x1f;
+        this.lastWaveRamReadByte = this.samplePosition >>> 1;
+        this.waveRamAccessWindow = 2;
       }
     }
   }
@@ -135,16 +142,35 @@ export class DmgWaveChannel implements MemoryMappedDevice {
     return this.samplePosition;
   }
 
-  private waveRamAccessIndex(address: number): number {
-    // While playing, all DMG wave-RAM addresses alias the current sample byte.
-    return this.enabled ? this.samplePosition >>> 1 : address - WAVE_RAM_START;
+  private waveRamAccessIndex(address: number): number | null {
+    if (!this.enabled) return address - WAVE_RAM_START;
+    if (this.waveRamAccessWindow === 0) return null;
+    // During the DMG access window, every address aliases the byte fetched by CH3.
+    return this.lastWaveRamReadByte;
+  }
+
+  private corruptWaveRamOnRetrigger(): void {
+    if (!this.enabled || this.waveRamAccessWindow === 0) return;
+
+    const byteIndex = this.lastWaveRamReadByte;
+    if (byteIndex < 4) {
+      this.waveRam[0] = this.waveRam[byteIndex];
+      return;
+    }
+
+    const alignedBlockStart = byteIndex & 0x0c;
+    const block = this.waveRam.slice(alignedBlockStart, alignedBlockStart + 4);
+    this.waveRam.set(block, 0);
   }
 
   private trigger(): void {
+    this.corruptWaveRamOnRetrigger();
     this.enabled = this.isDacEnabled();
     if (this.lengthCounter === 0) this.lengthCounter = 256;
     this.timer = this.periodInTCycles();
     this.samplePosition = 0;
+    this.lastWaveRamReadByte = 0;
+    this.waveRamAccessWindow = 0;
   }
 
   private updateFrequencyFromRegisters(): void {
