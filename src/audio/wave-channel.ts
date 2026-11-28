@@ -17,8 +17,9 @@ const WAVE_RAM_SIZE = 16;
  * tick() advances the channel timer in T-cycles. The APU frame sequencer
  * must call clockLength() on frame-sequencer length steps.
  *
- * Wave RAM currently exposes direct byte access. DMG-specific active playback
- * wave-RAM access restrictions/corruption behavior are intentionally deferred.
+ * On DMG, while the channel is active, wave-RAM accesses are redirected to
+ * the byte currently being played. Trigger-time wave-RAM corruption behavior
+ * is hardware-specific and intentionally not modeled yet.
  */
 export class DmgWaveChannel implements MemoryMappedDevice {
   private nr30 = 0;
@@ -35,7 +36,7 @@ export class DmgWaveChannel implements MemoryMappedDevice {
 
   read8(address: number): number {
     if (address >= WAVE_RAM_START && address <= WAVE_RAM_END) {
-      return this.waveRam[address - WAVE_RAM_START];
+      return this.waveRam[this.waveRamAccessIndex(address)];
     }
 
     switch (address) {
@@ -53,7 +54,7 @@ export class DmgWaveChannel implements MemoryMappedDevice {
     this.assertByte(value);
 
     if (address >= WAVE_RAM_START && address <= WAVE_RAM_END) {
-      this.waveRam[address - WAVE_RAM_START] = value;
+      this.waveRam[this.waveRamAccessIndex(address)] = value;
       return;
     }
 
@@ -132,6 +133,11 @@ export class DmgWaveChannel implements MemoryMappedDevice {
 
   getSamplePosition(): number {
     return this.samplePosition;
+  }
+
+  private waveRamAccessIndex(address: number): number {
+    // While playing, all DMG wave-RAM addresses alias the current sample byte.
+    return this.enabled ? this.samplePosition >>> 1 : address - WAVE_RAM_START;
   }
 
   private trigger(): void {
