@@ -11,7 +11,9 @@ The CPU exposes a 16-bit address bus, covering **0x0000-0xFFFF** (64 KiB).
 | E000-FDFF | Echo RAM | Mirror of C000-DDFF |
 | FE00-FE9F | OAM | 160-byte sprite attribute memory |
 | FEA0-FEFF | Unusable | Not usable as ordinary memory |
-| FF00-FF0E | I/O | Hardware registers before IF |\n| FF0F | IF | Interrupt Flag register |\n| FF10-FF7F | I/O | Hardware registers after IF |
+| FF00-FF0E | I/O | Hardware registers before IF |
+| FF0F | IF | Interrupt Flag register |
+| FF10-FF7F | I/O | Hardware registers after IF |
 | FF80-FFFE | HRAM | 127-byte high RAM |
 | FFFF | IE | Interrupt Enable register |
 
@@ -19,10 +21,11 @@ The CPU exposes a 16-bit address bus, covering **0x0000-0xFFFF** (64 KiB).
 
 - The DMG has 8 KiB of internal WRAM and does not have CGB WRAM banking.
 - Echo RAM mirrors C000-DDFF at E000-FDFF. The final 0x200 bytes of the echo area are not mapped.
-- The cartridge ROM and cartridge RAM windows are controlled by the cartridge and its memory-bank controller (MBC), not by ordinary RAM arrays.\n- IF at FF0F records interrupt requests; IE at FFFF enables interrupt sources. Both expose the five DMG interrupt bits.
+- The cartridge ROM and cartridge RAM windows are controlled by the cartridge and its memory-bank controller (MBC), not by ordinary RAM arrays.
+- IF at FF0F records interrupt requests; IE at FFFF enables interrupt sources. Both expose the five DMG interrupt bits.
 - This table classifies addresses only. Access restrictions, I/O register behavior, DMA, and PPU timing will be implemented in later steps.
 
-## Step 1 verification cases
+## Address classification verification cases
 
 | Address | Expected region |
 | --- | --- |
@@ -41,6 +44,9 @@ The CPU exposes a 16-bit address bus, covering **0x0000-0xFFFF** (64 KiB).
 | FEA0 | unusable |
 | FEFF | unusable |
 | FF00 | io-registers |
+| FF0E | io-registers |
+| FF0F | interrupt-flags |
+| FF10 | io-registers |
 | FF7F | io-registers |
 | FF80 | high-ram |
 | FFFE | high-ram |
