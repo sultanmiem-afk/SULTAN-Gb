@@ -18,6 +18,8 @@ for that region. Address classification remains centralized in
   slot in `MemoryBusDevices`.
 - `DmgWorkRam`: concrete 8 KiB WRAM device connected through the `workRam`
   slot in `MemoryBusDevices`.
+- `DmgOam`: concrete 160-byte OAM device connected through the `oam`
+  slot in `MemoryBusDevices`.
 
 ## Routing
 
@@ -41,6 +43,10 @@ access restrictions are not implemented yet.
 `DmgWorkRam` implements the WRAM slot with one 8 KiB byte array. The bus can
 receive it as `workRam: new DmgWorkRam()` when the full device set is assembled.
 
+`DmgOam` implements the OAM slot with 160 bytes representing 40 four-byte
+sprite entries. The bus can receive it as `oam: new DmgOam()`. PPU access
+restrictions and DMA behavior are not implemented yet.
+
 The cartridge device owns both cartridge windows because the mapper controls
 which ROM or external RAM bank is visible. Echo RAM is not a separate memory
 allocation: E000-FDFF is translated to C000-DDFF before reaching the WRAM
@@ -56,8 +62,8 @@ device.
 
 ## Hardware behavior intentionally deferred
 
-The unusable-area device is explicitly injected, so its read/write policy is
-not guessed by the bus. PPU access blocking, DMA contention, CPU machine-cycle
+The unusable-area device is explicitly injected, so its read/write policy
+is not guessed by the bus. PPU access blocking, DMA contention, CPU machine-cycle
 timing, I/O register semantics, and cartridge mapper behavior remain the
 responsibility of their respective devices or later integration steps.
 
