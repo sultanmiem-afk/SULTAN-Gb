@@ -94,6 +94,37 @@ describe("LR35902 CPU execution", () => {
     expect(cpu.registers.pc).toBe(0x102);
   });
 
+  it("decodes every documented primary opcode without missing handlers", () => {
+    const illegal = new Set([0xd3,0xdb,0xdd,0xe3,0xe4,0xeb,0xec,0xed,0xf4,0xfc,0xfd]);
+    for (let opcode = 0; opcode < 256; opcode += 1) {
+      if (illegal.has(opcode)) continue;
+      const memory = new Uint8Array(0x10000);
+      memory[0x100] = opcode; memory[0x101] = 0; memory[0x102] = 0;
+      const cpu = new DmgCpu({ read8: a => memory[a], write8: (a,v) => { memory[a] = v; } });
+      cpu.reset(true);
+      expect(() => cpu.step(), "opcode " + opcode.toString(16)).not.toThrow();
+    }
+  });
+
+  it("decodes all 256 CB-prefixed operations", () => {
+    for (let opcode = 0; opcode < 256; opcode += 1) {
+      const memory = new Uint8Array(0x10000);
+      memory[0x100] = 0xcb; memory[0x101] = opcode;
+      const cpu = new DmgCpu({ read8: a => memory[a], write8: (a,v) => { memory[a] = v; } });
+      cpu.reset(true);
+      expect(() => cpu.step(), "CB opcode " + opcode.toString(16)).not.toThrow();
+    }
+  });
+
+  it("throws for documented illegal primary opcodes", () => {
+    for (const opcode of [0xd3,0xdb,0xdd,0xe3,0xe4,0xeb,0xec,0xed,0xf4,0xfc,0xfd]) {
+      const memory = new Uint8Array(0x10000); memory[0x100] = opcode;
+      const cpu = new DmgCpu({ read8: a => memory[a], write8: (a,v) => { memory[a] = v; } });
+      cpu.reset(true);
+      expect(() => cpu.step()).toThrow(/Illegal LR35902 opcode/);
+    }
+  });
+
   it("advances attached hardware by returned T-cycles", () => {
     const ticks: number[] = [];
     const memory = new Uint8Array(0x10000); memory[0x100] = 0;
