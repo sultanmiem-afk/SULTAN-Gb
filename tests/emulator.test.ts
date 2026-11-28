@@ -19,6 +19,16 @@ describe("integrated DMG emulator", () => {
     expect(machine.cpu.totalTCycles).toBe(28);
   });
 
+  it("lets OAM DMA read VRAM while the CPU VRAM port is blocked in Mode 3", () => {
+    const machine = new DmgEmulator(makeRom([0x00]));
+    machine.videoRam.write8(0x8000, 0x5a);
+    machine.ppuRegisters.setMode(3);
+    expect(machine.memory.read8(0x8000)).toBe(0xff);
+    machine.dma.write8(0xff46, 0x80);
+    machine.dma.tick(4);
+    expect(machine.oam.read8(0xfe00)).toBe(0x5a);
+  });
+
   it("advances the serial port from CPU T-cycles", () => {
     const machine = new DmgEmulator(makeRom(Array(1024).fill(0x00)));
     machine.serial.write8(0xff01, 0xa5);
