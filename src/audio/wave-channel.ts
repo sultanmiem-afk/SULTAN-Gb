@@ -163,6 +163,11 @@ export class DmgWaveChannel implements MemoryMappedDevice {
     this.waveRam.set(block, 0);
   }
 
+  powerOff(): void {
+    this.nr30 = this.nr32 = this.nr33 = this.nr34 = 0;
+    this.enabled = false; this.frequency = this.timer = this.samplePosition = 0;
+    this.lastWaveRamReadByte = this.waveRamAccessWindow = 0;
+  }
   private trigger(): void {
     this.corruptWaveRamOnRetrigger();
     this.enabled = this.isDacEnabled();
@@ -181,7 +186,7 @@ export class DmgWaveChannel implements MemoryMappedDevice {
     return (MAX_FREQUENCY - this.frequency + 1) * 2;
   }
 
-  private isDacEnabled(): boolean {
+  isDacEnabled(): boolean {
     return (this.nr30 & 0x80) !== 0;
   }
 

@@ -58,6 +58,8 @@ export class DmgApuFrameSequencer {
     this.step = (this.step + 1) & 0x07;
   }
 
+  reset(): void { this.step = 0; }
+
   /** Returns the step that will be executed by the next clock(). */
   getStep(): number {
     return this.step;

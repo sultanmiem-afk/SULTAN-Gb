@@ -129,6 +129,11 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
     return this.periodInTCycles();
   }
 
+  powerOff(): void {
+    this.nr42 = this.nr43 = this.nr44 = 0;
+    this.enabled = false; this.timer = 0; this.lfsr = MAX_LFSR;
+    this.envelopeVolume = this.envelopeTimer = 0; this.envelopeRunning = false;
+  }
   private trigger(): void {
     this.enabled = this.isDacEnabled();
     if (this.lengthCounter === 0) this.lengthCounter = 64;
@@ -164,7 +169,7 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
     return this.nr42 & 0x07;
   }
 
-  private isDacEnabled(): boolean {
+  isDacEnabled(): boolean {
     return (this.nr42 & 0xf8) !== 0;
   }
 

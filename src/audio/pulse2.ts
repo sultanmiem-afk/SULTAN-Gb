@@ -137,6 +137,12 @@ export class DmgPulse2 implements MemoryMappedDevice {
     return this.envelopeVolume;
   }
 
+  powerOff(): void {
+    this.nr21 = this.nr22 = this.nr23 = this.nr24 = 0;
+    this.enabled = false; this.frequency = this.timer = this.dutyPosition = 0;
+    this.hasTriggered = false; this.firstDutyStepMuted = true;
+    this.envelopeVolume = this.envelopeTimer = 0; this.envelopeRunning = false;
+  }
   private trigger(): void {
     this.enabled = this.isDacEnabled();
     if (this.lengthCounter === 0) this.lengthCounter = 64;
@@ -161,7 +167,7 @@ export class DmgPulse2 implements MemoryMappedDevice {
     return pulseEnvelopePeriod(this.nr22);
   }
 
-  private isDacEnabled(): boolean {
+  isDacEnabled(): boolean {
     return pulseDacEnabled(this.nr22);
   }
 
