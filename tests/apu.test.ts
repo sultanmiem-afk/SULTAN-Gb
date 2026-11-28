@@ -70,6 +70,17 @@ describe("DMG APU", () => {
     disconnect();
   });
 
+  it("clocks the APU sequencer when DIV reset creates a falling edge", () => {
+    const apu = new DmgApu(fallback());
+    const div = timer();
+    apu.connectTimer(div);
+    apu.write8(NR52_ADDRESS, 0x80);
+    div.tick(8192); // DIV bit 12 is now high.
+    expect(apu.frameSequencer.getStep()).toBe(0);
+    div.write8(0xff04, 0);
+    expect(apu.frameSequencer.getStep()).toBe(1);
+  });
+
   it("generates interleaved stereo samples at the configured sample rate", () => {
     const apu = new DmgApu(fallback(), { sampleRate: 44_100 });
     apu.write8(NR52_ADDRESS, 0x80);
