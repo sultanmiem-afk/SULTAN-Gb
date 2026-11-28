@@ -20,6 +20,7 @@ export class DmgCpu {
   ime = false;
   private imeDelay = 0;
   private cyclesValue = 0;
+  private haltBug = false;
 
   constructor(private readonly bus: MemoryBus, private readonly options: DmgCpuOptions = {}) {}
 
@@ -28,19 +29,49 @@ export class DmgCpu {
   reset(postBoot = false): void {
     this.registers.reset(postBoot);
     this.halted = false; this.stopped = false; this.ime = false; this.imeDelay = 0;
+    this.haltBug = false;
     this.cyclesValue = 0;
   }
 
   step(): number {
-    if (this.halted || this.stopped) return this.finish(4);
+    const pending = this.pendingInterrupts();
+    if (this.stopped) {
+      // STOP is released by a pending enabled interrupt/keypad wake request.
+      if (pending === 0) return this.finish(4);
+      this.stopped = false;
+    }
+    if (this.halted) {
+      if (pending === 0) return this.finish(4);
+      this.halted = false;
+    }
+    if (this.ime && pending !== 0) return this.serviceInterrupt(pending);
+
     const opcodeAddress = this.registers.pc;
     const opcode = this.fetch8();
-    let cycles = this.execute(opcode, opcodeAddress);
+    const cycles = this.execute(opcode, opcodeAddress);
     if (this.imeDelay > 0) {
       this.imeDelay -= 1;
       if (this.imeDelay === 0) this.ime = true;
     }
     return this.finish(cycles);
+  }
+
+  private pendingInterrupts(): number {
+    return this.bus.read8(0xffff) & this.bus.read8(0xff0f) & 0x1f;
+  }
+
+  private serviceInterrupt(pending: number): number {
+    let bit = 0;
+    while ((pending & (1 << bit)) === 0) bit += 1;
+    const flags = this.bus.read8(0xff0f) & ~(1 << bit);
+    this.bus.write8(0xff0f, flags);
+    this.ime = false;
+    this.imeDelay = 0;
+    this.halted = false;
+    this.stopped = false;
+    this.push16(this.registers.pc);
+    this.registers.pc = 0x40 + bit * 8;
+    return this.finish(20);
   }
 
   private execute(op: number, address: number): number {
@@ -72,7 +103,7 @@ export class DmgCpu {
       }
     }
     if (x === 1) {
-      if (y === 6 && z === 6) { this.halted = true; return 4; }
+      if (y === 6 && z === 6) {\n        if (!this.ime && this.pendingInterrupts() !== 0) this.haltBug = true;\n        else this.halted = true;\n        return 4;\n      }
       this.writeR(y, this.readR(z)); return y === 6 || z === 6 ? 8 : 4;
     }
     if (x === 2) { this.applyAlu(y, this.readR(z)); return z === 6 ? 8 : 4; }
@@ -211,7 +242,7 @@ export class DmgCpu {
       : index === 2 ? !this.registers.getFlag(CpuFlag.C)
       : this.registers.getFlag(CpuFlag.C);
   }
-  private fetch8(): number { const value = this.bus.read8(this.registers.pc); this.registers.pc = (this.registers.pc + 1) & 0xffff; return value; }
+  private fetch8(): number {\n    const value = this.bus.read8(this.registers.pc);\n    if (this.haltBug) this.haltBug = false;\n    else this.registers.pc = (this.registers.pc + 1) & 0xffff;\n    return value;\n  }
   private fetch16(): number { const low = this.fetch8(); return low | (this.fetch8() << 8); }
   private write16(address: number, value: number): void { this.bus.write8(address, value & 0xff); this.bus.write8((address + 1) & 0xffff, value >>> 8); }
   private push16(value: number): void { this.registers.sp = (this.registers.sp - 1) & 0xffff; this.bus.write8(this.registers.sp, value >>> 8); this.registers.sp = (this.registers.sp - 1) & 0xffff; this.bus.write8(this.registers.sp, value & 0xff); }
