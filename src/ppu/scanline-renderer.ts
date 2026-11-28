@@ -27,6 +27,8 @@ export class DmgPpuScanlineRenderer {
   /** Raw two-bit BG/window color IDs, before BGP palette mapping. */
   readonly backgroundColorIds = new Uint8Array(DMG_SCREEN_WIDTH);
   private preparedBackground?: { line: number; windowLine: number; colorIds: Uint8Array; dots: number };
+  private activePipeline?: DmgBackgroundPixelPipeline;
+  private activeLine = -1;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -37,6 +39,45 @@ export class DmgPpuScanlineRenderer {
   clear(shade = 0): void {
     this.framebuffer.fill(shade & 0x03);
     this.backgroundColorIds.fill(0);
+  }
+
+  /** Begin a real dot-stepped BG/window transfer for the PPU Mode-3 phase. */
+  beginScanline(line: number, windowLine: number): void {
+    this.assertScanline(line, windowLine);
+    const pipeline = new DmgBackgroundPixelPipeline(this.registers, this.vram);
+    pipeline.beginLine(line, windowLine);
+    this.activePipeline = pipeline;
+    this.activeLine = line;
+    this.preparedBackground = undefined;
+  }
+
+  /** Advance one PPU dot; pixels enter the framebuffer as the FIFO emits them. */
+  stepScanlineDot(): boolean {
+    if (!this.activePipeline) return true;
+    const pixel = this.activePipeline.stepDot();
+    if (pixel) {
+      const offset = this.activeLine * DMG_SCREEN_WIDTH + pixel.x;
+      this.backgroundColorIds[pixel.x] = pixel.colorId;
+      this.framebuffer[offset] = this.mapShade(this.registers.read8(R.BGP), pixel.colorId);
+    }
+    return this.activePipeline.complete;
+  }
+
+  /** Finish sprite composition after BG/window pixel output and Mode-3 stalls. */
+  finishScanline(): void {
+    if (!this.activePipeline) return;
+    if (!this.activePipeline.complete) throw new Error("Cannot finish a scanline before its pixel pipeline completes.");
+    const lineOffset = this.activeLine * DMG_SCREEN_WIDTH;
+    const lcdc = this.registers.read8(R.LCDC);
+    if ((lcdc & 0x02) !== 0) this.renderSprites(this.activeLine, lineOffset, lcdc);
+    this.activePipeline = undefined;
+    this.activeLine = -1;
+  }
+
+  abortScanline(): void {
+    this.activePipeline = undefined;
+    this.activeLine = -1;
+    this.preparedBackground = undefined;
   }
 
   /** Run the BG/window fetch pipeline to determine this line's Mode 3 work. */
