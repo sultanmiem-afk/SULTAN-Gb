@@ -73,7 +73,7 @@ describe("DmgBackgroundPixelPipeline", () => {
     registers.write8(R.WY, 0);
     setSolidTile(vram, 1, 1);
     setSolidTile(vram, 2, 3);
-    vram.write8(0x9800, 1);
+    for (let tile = 0; tile < 20; tile += 1) vram.write8(0x9800 + tile, 1);
     vram.write8(0x9c00, 2);
 
     registers.write8(R.WX, 166);
