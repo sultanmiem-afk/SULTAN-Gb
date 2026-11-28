@@ -1,5 +1,6 @@
 import { DmgInterruptFlags, InterruptSource } from "../memory/interrupt-flags";
 import { DmgPpuRegisters } from "./registers";
+import { DmgPpuScanlineRenderer } from "./scanline-renderer";
 
 const DOTS_PER_LINE = 456;
 const OAM_MODE_DOTS = 80;
@@ -10,18 +11,23 @@ const TOTAL_LINES = 154;
 /**
  * DMG LCD timing core.
  *
- * Advances in PPU dots (one dot per 4.194304 MHz clock). Rendering and
- * variable Mode-3 penalties are deliberately separate; this timing unit
- * models the baseline 456-dot scanline and 154-line frame.
+ * Advances in PPU dots (one dot per 4.194304 MHz clock). The renderer is
+ * attached at the Mode-3/Mode-0 boundary so visible scanlines are produced
+ * by the same PPU clock that controls LCD modes and interrupts.
+ *
+ * Mode 3 currently uses the 172-dot baseline. FIFO fetch stalls and
+ * variable Mode-3 duration remain a later accuracy stage.
  */
 export class DmgPpuTiming {
   private dotInLine = 0;
   private lcdWasEnabled = false;
   private statInterruptLine = false;
+  private windowLine = 0;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
     private readonly interrupts: DmgInterruptFlags,
+    private readonly renderer?: DmgPpuScanlineRenderer,
   ) {}
 
   get currentDot(): number {
@@ -69,6 +75,7 @@ export class DmgPpuTiming {
 
     this.lcdWasEnabled = enabled;
     this.dotInLine = 0;
+    this.windowLine = 0;
 
     if (enabled) {
       this.registers.setScanline(0);
@@ -86,6 +93,11 @@ export class DmgPpuTiming {
     if (boundary === OAM_MODE_DOTS) {
       this.registers.setMode(3);
     } else if (boundary === TRANSFER_END_DOT) {
+      const line = this.registers.ly;
+      if (line < VISIBLE_LINES && this.renderer) {
+        this.renderer.renderScanline(line, this.windowLine);
+        if (this.isWindowVisibleOnLine(line)) this.windowLine += 1;
+      }
       this.registers.setMode(0);
     } else {
       this.dotInLine = 0;
@@ -103,6 +115,13 @@ export class DmgPpuTiming {
     }
 
     this.updateStatInterruptLine();
+  }
+
+  private isWindowVisibleOnLine(line: number): boolean {
+    const lcdc = this.registers.read8(0xff40);
+    const wy = this.registers.read8(0xff4a);
+    const wx = this.registers.read8(0xff4b);
+    return (lcdc & 0x21) === 0x21 && line >= wy && wx <= 166;
   }
 
   /**
