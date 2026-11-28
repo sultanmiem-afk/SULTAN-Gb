@@ -58,7 +58,7 @@ describe("DMG cartridge", () => {
 
   it("rejects unsupported and truncated cartridge images", () => {
     expect(() => new DmgCartridge(new Uint8Array(0x100))).toThrow(RangeError);
-    const bad = makeRom(2, 0x19);
+    const bad = makeRom(2, 0x20);
     expect(() => new DmgCartridge(bad)).toThrow(RangeError);
     const truncated = makeRom(4, 0x01).slice(0, 0x8000);
     expect(() => new DmgCartridge(truncated)).toThrow(RangeError);
