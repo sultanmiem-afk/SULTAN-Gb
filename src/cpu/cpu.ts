@@ -4,7 +4,11 @@ import { DmgCpuAlu } from "./alu";
 import { InterruptSource, type DmgInterruptFlags } from "../memory/interrupt-flags";
 import type { DmgInterruptEnable } from "../memory/interrupt-enable";
 
-export interface DmgCpuOptions {\n  readonly advanceHardware?: (tCycles: number) => void;\n  readonly interruptFlags?: Pick<DmgInterruptFlags, "getPendingMask" | "clear">;\n  readonly interruptEnable?: Pick<DmgInterruptEnable, "getEnabledMask">;\n}
+export interface DmgCpuOptions {
+  readonly advanceHardware?: (tCycles: number) => void;
+  readonly interruptFlags?: Pick<DmgInterruptFlags, "getPendingMask" | "clear">;
+  readonly interruptEnable?: Pick<DmgInterruptEnable, "getEnabledMask">;
+}
 const R8 = ["b", "c", "d", "e", "h", "l", "hl", "a"] as const;
 const RP = ["bc", "de", "hl", "sp"] as const;
 const RP2 = ["bc", "de", "hl", "af"] as const;
@@ -105,7 +109,11 @@ export class DmgCpu {
       }
     }
     if (x === 1) {
-      if (y === 6 && z === 6) {\n        if (!this.ime && this.pendingInterrupts() !== 0) this.haltBug = true;\n        else this.halted = true;\n        return 4;\n      }
+      if (y === 6 && z === 6) {
+        if (!this.ime && this.pendingInterrupts() !== 0) this.haltBug = true;
+        else this.halted = true;
+        return 4;
+      }
       this.writeR(y, this.readR(z)); return y === 6 || z === 6 ? 8 : 4;
     }
     if (x === 2) { this.applyAlu(y, this.readR(z)); return z === 6 ? 8 : 4; }
@@ -244,7 +252,12 @@ export class DmgCpu {
       : index === 2 ? !this.registers.getFlag(CpuFlag.C)
       : this.registers.getFlag(CpuFlag.C);
   }
-  private fetch8(): number {\n    const value = this.bus.read8(this.registers.pc);\n    if (this.haltBug) this.haltBug = false;\n    else this.registers.pc = (this.registers.pc + 1) & 0xffff;\n    return value;\n  }
+  private fetch8(): number {
+    const value = this.bus.read8(this.registers.pc);
+    if (this.haltBug) this.haltBug = false;
+    else this.registers.pc = (this.registers.pc + 1) & 0xffff;
+    return value;
+  }
   private fetch16(): number { const low = this.fetch8(); return low | (this.fetch8() << 8); }
   private write16(address: number, value: number): void { this.bus.write8(address, value & 0xff); this.bus.write8((address + 1) & 0xffff, value >>> 8); }
   private push16(value: number): void { this.registers.sp = (this.registers.sp - 1) & 0xffff; this.bus.write8(this.registers.sp, value >>> 8); this.registers.sp = (this.registers.sp - 1) & 0xffff; this.bus.write8(this.registers.sp, value & 0xff); }
