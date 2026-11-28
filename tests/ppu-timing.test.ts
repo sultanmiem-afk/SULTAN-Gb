@@ -5,6 +5,7 @@ import { DmgVideoRam } from "../src/memory/video-ram";
 import { DmgPpuRegisters, PPU_REGISTER_ADDRESSES as R } from "../src/ppu/registers";
 import { DmgPpuScanlineRenderer } from "../src/ppu/scanline-renderer";
 import { DmgPpuTiming } from "../src/ppu/timing";
+import { DmgBackgroundPixelPipeline } from "../src/ppu/background-pipeline";
 
 function createPpu() {
   const registers = new DmgPpuRegisters();
