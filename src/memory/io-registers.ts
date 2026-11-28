@@ -21,9 +21,13 @@ export class DmgIoRegisters implements MemoryMappedDevice {
   constructor(
     mappings: readonly IoRegisterMapping[],
     private readonly unimplemented: MemoryMappedDevice,
+    audio?: MemoryMappedDevice,
   ) {
-    this.validateMappings(mappings);
-    this.mappings = [...mappings];
+    const allMappings = audio
+      ? [...mappings, { start: 0xff10, end: 0xff3f, device: audio }]
+      : [...mappings];
+    this.validateMappings(allMappings);
+    this.mappings = allMappings;
   }
 
   read8(address: number): number {
