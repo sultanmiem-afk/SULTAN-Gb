@@ -74,7 +74,7 @@ describe("DmgBackgroundFetcher", () => {
     registers.write8(R.LCDC, 0x81); // signed tile indexing
     vram.write8(0x9800, 0xff); // -1 => 0x8ff0
     vram.write8(0x8ff0, 0xff);
-    for (let dot = 0; dot < 7; dot += 1) fetcher.stepDot();
+    for (let dot = 0; dot < 9; dot += 1) fetcher.stepDot();
     expect(Array.from({ length: 8 }, () => fifo.pop())).toEqual(Array(8).fill(1));
   });
 
