@@ -1,7 +1,7 @@
 import type { MemoryBus } from "../memory/memory-bus";
 import { CpuFlag, DmgCpuRegisters } from "./registers";
 import { DmgCpuAlu } from "./alu";
-import type { DmgInterruptFlags } from "../memory/interrupt-flags";
+import { InterruptSource, type DmgInterruptFlags } from "../memory/interrupt-flags";
 import type { DmgInterruptEnable } from "../memory/interrupt-enable";
 
 export interface DmgCpuOptions {\n  readonly advanceHardware?: (tCycles: number) => void;\n  readonly interruptFlags?: Pick<DmgInterruptFlags, "getPendingMask" | "clear">;\n  readonly interruptEnable?: Pick<DmgInterruptEnable, "getEnabledMask">;\n}
@@ -268,7 +268,7 @@ export class DmgCpu {
     this.ime = false;
     this.imeDelay = 0;
     this.halted = false;
-    this.options.interruptFlags?.clear(bit);
+    this.options.interruptFlags?.clear(bit as InterruptSource);
     this.push16(this.registers.pc);
     this.registers.pc = 0x40 + bit * 8;
     return this.finish(20);
