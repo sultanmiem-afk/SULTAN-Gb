@@ -104,6 +104,28 @@ describe("DmgBackgroundPixelPipeline", () => {
     expect(result.dots).toBe(0);
   });
 
+  it("keeps packed real-time pixels identical to the object API", () => {
+    const a = setup();
+    const b = setup();
+    setSolidTile(a.vram, 1, 2);
+    setSolidTile(b.vram, 1, 2);
+    for (let tile = 0; tile < 32; tile += 1) {
+      a.vram.write8(0x9800 + tile, 1);
+      b.vram.write8(0x9800 + tile, 1);
+    }
+    a.pipeline.beginLine(0);
+    b.pipeline.beginLine(0);
+    const objectPixels: number[] = [];
+    const packedPixels: number[] = [];
+    while (!a.pipeline.complete || !b.pipeline.complete) {
+      const objectPixel = a.pipeline.stepDot();
+      if (objectPixel) objectPixels.push((objectPixel.x << 2) | objectPixel.colorId);
+      const packedPixel = b.pipeline.stepDotPacked();
+      if (packedPixel >= 0) packedPixels.push(packedPixel);
+    }
+    expect(packedPixels).toEqual(objectPixels);
+  });
+
   it("rejects invalid line coordinates", () => {
     const { pipeline } = setup();
     expect(() => pipeline.renderLine(144)).toThrow(RangeError);
