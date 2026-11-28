@@ -62,7 +62,7 @@ export class DmgBackgroundPixelPipeline {
     this.fifo.clear();
     this.screenX = 0;
     this.dotCount = 0;
-    this.startupDelay = 5;
+    this.startupDelay = 6;
     this.windowRestartDelay = 0;
     this.windowStarted = false;
     const lcdc = this.registers.read8(R.LCDC);
