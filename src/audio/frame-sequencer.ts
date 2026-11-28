@@ -51,10 +51,8 @@ export class DmgApuFrameSequencer {
       case 3:
       case 5:
         break;
-      default: {
-        const unreachable: never = this.step;
-        throw new Error(`Invalid APU frame-sequencer step: ${unreachable}`);
-      }
+      default:
+        throw new Error(`Invalid APU frame-sequencer step: ${this.step}`);
     }
 
     this.step = (this.step + 1) & 0x07;
