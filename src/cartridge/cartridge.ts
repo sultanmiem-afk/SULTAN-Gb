@@ -7,7 +7,7 @@ export const CARTRIDGE_RAM_END = 0xbfff;
 export const MBC3_RTC_REGISTER_START = 0x08;
 export const MBC3_RTC_REGISTER_END = 0x0c;
 
-export type CartridgeMapper = "ROM_ONLY" | "MBC1" | "MBC3" | "MBC5";
+export type CartridgeMapper = "ROM_ONLY" | "MBC1" | "MBC2" | "MBC3" | "MBC5";
 
 export interface CartridgeHeader {
   readonly title: string;
@@ -49,6 +49,8 @@ const CARTRIDGE_TYPES: Record<number, CartridgeTypeInfo> = {
   0x08: { mapper: "ROM_ONLY", ram: true, battery: false },
   0x09: { mapper: "ROM_ONLY", ram: true, battery: true },
   0x01: { mapper: "MBC1", ram: false, battery: false },
+  0x05: { mapper: "MBC2", ram: true, battery: false },
+  0x06: { mapper: "MBC2", ram: true, battery: true },
   0x02: { mapper: "MBC1", ram: true, battery: false },
   0x03: { mapper: "MBC1", ram: true, battery: true },
   0x0f: { mapper: "MBC3", ram: false, battery: true, rtc: true },
@@ -77,6 +79,7 @@ export class DmgCartridge implements MemoryMappedDevice {
   private mbc1RomLow = 1;
   private mbc1BankHigh = 0;
   private mbc1Mode = 0;
+  private mbc2RomBank = 1;
   private mbc3RomBank = 1;
   private mbc3Selection = 0;
   private mbc3LatchWrite = 0xff;
@@ -97,8 +100,9 @@ export class DmgCartridge implements MemoryMappedDevice {
     const romSizeCode = image[0x148];
     const ramSizeCode = image[0x149];
     const romBanks = ROM_BANKS_BY_CODE[romSizeCode];
-    const ramBytes = RAM_BYTES_BY_CODE[ramSizeCode];
-    if (!romBanks || ramBytes === undefined) throw new RangeError("Unsupported cartridge ROM/RAM size code.");
+    const declaredRamBytes = RAM_BYTES_BY_CODE[ramSizeCode];
+    const ramBytes = typeInfo.mapper === "MBC2" ? 512 : declaredRamBytes;
+    if (!romBanks || declaredRamBytes === undefined) throw new RangeError("Unsupported cartridge ROM/RAM size code.");
     if (image.length < romBanks * 0x4000) {
       throw new RangeError(`ROM image is truncated: expected at least ${romBanks * 0x4000} bytes.`);
     }
@@ -107,6 +111,7 @@ export class DmgCartridge implements MemoryMappedDevice {
     }
     if (!typeInfo.ram && ramBytes !== 0) throw new RangeError("Cartridge type does not declare external RAM.");
     if (typeInfo.ram && ramBytes === 0) throw new RangeError("Cartridge type requires external RAM but the header declares none.");
+    if (typeInfo.mapper === "MBC2" && romBanks > 16) throw new RangeError("MBC2 cannot address more than 16 ROM banks.");
     if (typeInfo.mapper === "MBC1" && romBanks > 128) throw new RangeError("MBC1 cannot address more than 128 ROM banks.");
     if (typeInfo.mapper === "MBC3" && romBanks > 128) throw new RangeError("MBC3 cannot address more than 128 ROM banks.");
     this.ram = new Uint8Array(ramBytes);
@@ -231,7 +236,7 @@ export class DmgCartridge implements MemoryMappedDevice {
 
   private readExternal(offset: number): number {
     if ((this.header.mapper !== "ROM_ONLY" && !this.ramEnabled) || (this.ram.length === 0 && this.header.mapper !== "MBC3")) return 0xff;
-    if (this.header.mapper === "MBC3" && this.mbc3Selection >= 0x08 && this.mbc3Selection <= 0x0c) {
+    if (this.header.mapper === "MBC2") return 0xf0 | (this.ram[offset & 0x01ff] & 0x0f);\n    if (this.header.mapper === "MBC3" && this.mbc3Selection >= 0x08 && this.mbc3Selection <= 0x0c) {
       if (!this.header.hasRtc) return 0xff;
       const regs = this.rtcLatched ? this.latchedRtc : this.rtc;
       return regs[this.mbc3Selection - 0x08];
@@ -244,6 +249,7 @@ export class DmgCartridge implements MemoryMappedDevice {
 
   private writeExternal(offset: number, value: number): void {
     if (this.header.mapper !== "ROM_ONLY" && !this.ramEnabled) return;
+    if (this.header.mapper === "MBC2") { this.ram[offset & 0x01ff] = value & 0x0f; return; }
     if (this.header.mapper === "MBC3" && this.mbc3Selection >= 0x08 && this.mbc3Selection <= 0x0c) {
       if (this.header.hasRtc) this.writeRtcRegister(this.mbc3Selection - 0x08, value);
       return;
@@ -280,6 +286,7 @@ export class DmgCartridge implements MemoryMappedDevice {
         if (!fixedWindow && (bank & 0x1f) === 0) bank += 1;
         break;
       }
+      case "MBC2": bank = fixedWindow ? 0 : this.mbc2RomBank; break;
       case "MBC3": bank = fixedWindow ? 0 : this.mbc3RomBank; break;
       case "MBC5": bank = fixedWindow ? 0 : this.mbc5RomBank; break;
     }
