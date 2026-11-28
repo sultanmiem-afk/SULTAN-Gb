@@ -81,6 +81,21 @@ describe("DMG APU", () => {
     expect(apu.drainSamples().length).toBe(0);
   });
 
+  it("keeps fractional sample timing exact across differently sized ticks", () => {
+    const whole = new DmgApu(fallback(), { sampleRate: 44_100 });
+    const split = new DmgApu(fallback(), { sampleRate: 44_100 });
+    whole.write8(NR52_ADDRESS, 0x80);
+    split.write8(NR52_ADDRESS, 0x80);
+    whole.tick(4194);
+    split.tick(1000);
+    split.tick(777);
+    split.tick(2417);
+    const wholeSamples = whole.drainSamples();
+    const splitSamples = split.drainSamples();
+    expect(wholeSamples.length).toBe(88);
+    expect(Array.from(splitSamples)).toEqual(Array.from(wholeSamples));
+  });
+
   it("clears the wave sample buffer on APU power-on", () => {
     const apu = new DmgApu(fallback(), { sampleRate: 4_194_304 });
     apu.write8(NR52_ADDRESS, 0x80);
