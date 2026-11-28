@@ -9,8 +9,8 @@ app.innerHTML = `
   <main class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">P</span>
-        <div><h1>POCKET-DMG</h1><p>GAME BOY DMG EMULATOR</p></div>
+        <span class="brand-mark">360</span>
+        <div><h1>360Boy</h1><p>GAME BOY DMG EMULATOR</p></div>
       </div>
       <span class="hardware-tag">DMG · 8-BIT</span>
     </header>
@@ -78,7 +78,7 @@ app.innerHTML = `
       </aside>
     </section>
 
-    <footer class="footer"><span>POCKET-DMG</span><span>DMG HARDWARE TARGET</span></footer>
+    <footer class="footer"><span>360Boy</span><span>DMG HARDWARE TARGET</span></footer>
   </main>
 `;
 
