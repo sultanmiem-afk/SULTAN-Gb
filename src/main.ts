@@ -307,8 +307,12 @@ input.addEventListener("change", async () => {
       if (!document.fullscreenElement && shell?.requestFullscreen) await shell.requestFullscreen();
     } catch { /* fullscreen can be denied; CSS still adapts after manual rotation */ }
     try {
-      await (screen.orientation as ScreenOrientation & { lock?: (value:string)=>Promise<void> }).lock?.("landscape");
-    } catch { /* some browsers only allow orientation lock in installed/fullscreen apps */ }
+      if (Capacitor.isNativePlatform()) {
+        await SafFolderPicker.setOrientation({ orientation: "landscape" });
+      } else {
+        await (screen.orientation as ScreenOrientation & { lock?: (value:string)=>Promise<void> }).lock?.("landscape");
+      }
+    } catch { /* orientation may be restricted by the host device */ }
     const restoreTarget = machine;
     const restoreKey = activeSaveKey;
     if (restoreTarget && restoreKey) await restoreBatterySave(restoreTarget, restoreKey);
@@ -339,8 +343,12 @@ type SafFolderPickerPlugin = {
   pickFolder(): Promise<{ name: string; uri: string; games: NativeGame[] }>;
   readGame(options: { uri: string }): Promise<{ base64: string }>;
   getSavedFolder(): Promise<{ name?: string; uri?: string; games?: NativeGame[] }>;
+  setOrientation(options: { orientation: "portrait" | "landscape" }): Promise<void>;
 };
 const SafFolderPicker = registerPlugin<SafFolderPickerPlugin>("SafFolderPicker");
+if (Capacitor.isNativePlatform()) {
+  void SafFolderPicker.setOrientation({ orientation: "portrait" }).catch(() => undefined);
+}
 async function loadNativeGame(game: NativeGame): Promise<void> {
   try {
     libraryStatus.textContent = "جارٍ تحميل " + game.name + "…";
