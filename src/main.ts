@@ -160,6 +160,13 @@ function frame(time: number): void {
   try {
     while (cycleBudget >= 4 && spent < 100000) {
       const cycles = machine.stepInstruction();
+      if (cycles === 0) {
+        // STOP suspends the DMG oscillator. Avoid a zero-cycle animation-loop
+        // spin; a joypad edge will wake the CPU on a later frame.
+        cycleBudget = 0;
+        setStatus("CPU STOPPED · WAITING FOR JOYPAD");
+        break;
+      }
       cycleBudget -= cycles;
       spent += cycles;
     }
