@@ -38,6 +38,23 @@ describe("integrated DMG emulator", () => {
     expect(machine.interrupts.isRequested(InterruptSource.VBlank)).toBe(true);
   });
 
+  it("freezes peripheral clocks in STOP and resumes on a selected joypad edge", () => {
+    const machine = new DmgEmulator(makeRom([0x10, 0x00, 0x00]));
+    expect(machine.stepInstruction()).toBe(4);
+    const stoppedCycles = machine.cpu.totalTCycles;
+    const stoppedDot = machine.ppu.currentDot;
+
+    expect(machine.stepInstruction()).toBe(0);
+    expect(machine.cpu.totalTCycles).toBe(stoppedCycles);
+    expect(machine.ppu.currentDot).toBe(stoppedDot);
+
+    machine.memory.write8(0xff00, 0x10); // Select action buttons.
+    machine.joypad.setButton("start", true);
+    expect(machine.stepInstruction()).toBe(4);
+    expect(machine.cpu.totalTCycles).toBe(stoppedCycles + 4);
+    expect(machine.ppu.currentDot).toBe(stoppedDot + 1);
+  });
+
   it("rejects frame stepping when LCD is disabled", () => {
     const machine = new DmgEmulator(makeRom([0x00]), false);
     expect(() => machine.runFrame()).toThrow(/LCD is disabled/);
