@@ -28,6 +28,7 @@ export interface MemoryBusDevices {
   readonly oam: MemoryMappedDevice;
   readonly unusable: MemoryMappedDevice;
   readonly io: MemoryMappedDevice;
+  readonly interruptFlags: MemoryMappedDevice;
   readonly highRam: MemoryMappedDevice;
   readonly interruptEnable: MemoryMappedDevice;
 }
@@ -117,6 +118,12 @@ export class DmgMemoryBus implements MemoryBus {
 
       case "io-registers":
         return { device: this.devices.io, deviceAddress: address };
+
+      case "interrupt-flags":
+        return {
+          device: this.devices.interruptFlags,
+          deviceAddress: address,
+        };
 
       case "high-ram":
         return { device: this.devices.highRam, deviceAddress: address };
