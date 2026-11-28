@@ -59,12 +59,20 @@ export class DmgApu implements MemoryMappedDevice {
     if (!Number.isInteger(tCycles) || tCycles < 0) {
       throw new RangeError("T-cycle count must be a non-negative integer.");
     }
-    for (let i = 0; i < tCycles; i += 1) {
+    // Advance channel timers in chunks ending exactly on audio sample edges.
+    // This preserves sample timing while avoiding one JS loop per T-cycle.
+    let remaining = tCycles;
+    while (remaining > 0) {
+      const cyclesToSample = Math.ceil((APU_CLOCK_HZ - this.samplePhase) / this.sampleRate);
+      const chunk = Math.min(remaining, cyclesToSample);
       if (this.powered) {
-        this.pulse1.tick(1); this.pulse2.tick(1);
-        this.wave.tick(1); this.noise.tick(1);
+        this.pulse1.tick(chunk);
+        this.pulse2.tick(chunk);
+        this.wave.tick(chunk);
+        this.noise.tick(chunk);
       }
-      this.samplePhase += this.sampleRate;
+      this.samplePhase += this.sampleRate * chunk;
+      remaining -= chunk;
       if (this.samplePhase >= APU_CLOCK_HZ) {
         this.samplePhase -= APU_CLOCK_HZ;
         if (this.powered) this.mixer.mixInto(this.nr50, this.nr51, this.mixedSample);

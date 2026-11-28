@@ -76,14 +76,18 @@ export class DmgPulse2 implements MemoryMappedDevice {
   tick(tCycles: number): void {
     this.assertCycles(tCycles);
     if (!this.hasTriggered) return;
-    for (let cycle = 0; cycle < tCycles; cycle += 1) {
-      if (this.timer > 0) this.timer -= 1;
-      if (this.timer === 0) {
-        this.timer = this.periodInTCycles();
-        this.dutyPosition = (this.dutyPosition + 1) & 7;
-        this.firstDutyStepMuted = false;
-      }
+    if (tCycles === 0) return;
+    const period = this.periodInTCycles();
+    const firstEdge = this.timer > 0 ? this.timer : 1;
+    if (tCycles < firstEdge) {
+      this.timer -= tCycles;
+      return;
     }
+    const afterFirstEdge = tCycles - firstEdge;
+    const edges = 1 + Math.floor(afterFirstEdge / period);
+    this.timer = period - (afterFirstEdge % period);
+    this.dutyPosition = (this.dutyPosition + edges) & 7;
+    this.firstDutyStepMuted = false;
   }
 
   /** Clock the length counter (frame-sequencer steps 0, 2, 4, and 6). */

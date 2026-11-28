@@ -67,15 +67,20 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
   tick(tCycles: number): void {
     this.assertCycles(tCycles);
     if (!this.enabled || this.clockShiftStopsLfsr()) return;
-    if (this.timer === 0) this.timer = this.periodInTCycles();
-
-    for (let cycle = 0; cycle < tCycles; cycle += 1) {
-      if (this.timer > 0) this.timer -= 1;
-      if (this.timer === 0) {
-        this.clockLfsr();
-        this.timer = this.periodInTCycles();
-      }
+    if (tCycles === 0) return;
+    const period = this.periodInTCycles();
+    if (this.timer === 0) this.timer = period;
+    const edges = tCycles >= this.timer
+      ? 1 + Math.floor((tCycles - this.timer) / period)
+      : 0;
+    if (edges === 0) {
+      this.timer -= tCycles;
+      return;
     }
+    const remainder = (tCycles - this.timer) % period;
+    this.timer = period - remainder;
+    // The LFSR advances only on divider edges, not on every CPU T-cycle.
+    for (let edge = 0; edge < edges; edge += 1) this.clockLfsr();
   }
 
   /** Clock the length counter (frame-sequencer steps 0, 2, 4, and 6). */

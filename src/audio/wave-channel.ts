@@ -93,20 +93,25 @@ export class DmgWaveChannel implements MemoryMappedDevice {
     this.assertCycles(tCycles);
     if (!this.enabled) return;
 
-    for (let cycle = 0; cycle < tCycles; cycle += 1) {
-      if (this.waveRamAccessWindow > 0) this.waveRamAccessWindow -= 1;
-      if (this.timer > 0) this.timer -= 1;
-      if (this.timer === 0) {
-        this.timer = this.periodInTCycles();
-        this.samplePosition = (this.samplePosition + 1) & 0x1f;
-        this.lastWaveRamReadByte = this.samplePosition >>> 1;
-        const waveByte = this.waveRam[this.lastWaveRamReadByte];
-        this.sampleBuffer = (this.samplePosition & 1) === 0
-          ? waveByte >>> 4
-          : waveByte & 0x0f;
-        this.waveRamAccessWindow = 2;
-      }
+    if (tCycles === 0) return;
+    const period = this.periodInTCycles();
+    const firstEdge = this.timer > 0 ? this.timer : 1;
+    if (tCycles < firstEdge) {
+      this.timer -= tCycles;
+      this.waveRamAccessWindow = Math.max(0, this.waveRamAccessWindow - tCycles);
+      return;
     }
+    const afterFirstEdge = tCycles - firstEdge;
+    const edges = 1 + Math.floor(afterFirstEdge / period);
+    const cyclesAfterLastEdge = afterFirstEdge % period;
+    this.timer = period - cyclesAfterLastEdge;
+    this.waveRamAccessWindow = Math.max(0, 2 - cyclesAfterLastEdge);
+    this.samplePosition = (this.samplePosition + edges) & 0x1f;
+    this.lastWaveRamReadByte = this.samplePosition >>> 1;
+    const waveByte = this.waveRam[this.lastWaveRamReadByte];
+    this.sampleBuffer = (this.samplePosition & 1) === 0
+      ? waveByte >>> 4
+      : waveByte & 0x0f;
   }
 
   /** Clock the length counter (frame-sequencer steps 0, 2, 4, and 6). */
