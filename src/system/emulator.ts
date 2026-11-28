@@ -1,0 +1,87 @@
+import { DmgCpu } from "../cpu/cpu";
+import { DmgApu } from "../audio/apu";
+import { DmgCartridge } from "../cartridge/cartridge";
+import { DmgHighRam } from "../memory/high-ram";
+import { DmgInterruptEnable } from "../memory/interrupt-enable";
+import { DmgInterruptFlags } from "../memory/interrupt-flags";
+import { createDmgHardwareIo } from "../memory/hardware-io";
+import { DmgMemoryBus } from "../memory/memory-bus";
+import { DmgOam } from "../memory/oam";
+import { DmgOamDma } from "../memory/dma";
+import { DmgTimer } from "../memory/timer";
+import { DmgUnusableMemory } from "../memory/unusable";
+import { DmgVideoRam } from "../memory/video-ram";
+import { DmgWorkRam } from "../memory/work-ram";
+import { DmgJoypad } from "../input/joypad";
+import { DmgPpuRegisters } from "../ppu/registers";
+import { DmgPpuScanlineRenderer } from "../ppu/scanline-renderer";
+import { DmgPpuTiming } from "../ppu/timing";
+
+/** Wires the original DMG subsystems into one instruction-stepped machine. */
+export class DmgEmulator {
+  readonly cartridge: DmgCartridge;
+  readonly cpu: DmgCpu;
+  readonly interrupts: DmgInterruptFlags;
+  readonly interruptEnable: DmgInterruptEnable;
+  readonly timer: DmgTimer;
+  readonly apu: DmgApu;
+  readonly joypad: DmgJoypad;
+  readonly videoRam: DmgVideoRam;
+  readonly oam: DmgOam;
+  readonly ppuRegisters: DmgPpuRegisters;
+  readonly renderer: DmgPpuScanlineRenderer;
+  readonly ppu: DmgPpuTiming;
+  readonly dma: DmgOamDma;
+  readonly memory: DmgMemoryBus;
+
+  constructor(rom: Uint8Array, postBoot = true) {
+    this.cartridge = new DmgCartridge(rom);
+    this.interrupts = new DmgInterruptFlags();
+    this.interruptEnable = new DmgInterruptEnable();
+    this.timer = new DmgTimer(this.interrupts);
+    this.apu = new DmgApu({ read8: () => 0xff, write8: () => {} });
+    this.apu.connectTimer(this.timer);
+    this.joypad = new DmgJoypad(this.interrupts);
+    this.videoRam = new DmgVideoRam();
+    this.oam = new DmgOam();
+    this.ppuRegisters = new DmgPpuRegisters();
+    this.renderer = new DmgPpuScanlineRenderer(this.ppuRegisters, this.videoRam, this.oam);
+    this.ppu = new DmgPpuTiming(this.ppuRegisters, this.interrupts, this.renderer);
+
+    let memory: DmgMemoryBus;
+    this.dma = new DmgOamDma({ read8: address => memory.read8(address) }, this.oam);
+    const io = createDmgHardwareIo({
+      fallback: { read8: () => 0xff, write8: () => {} },
+      timer: this.timer, joypad: this.joypad, ppu: this.ppuRegisters,
+      dma: this.dma, audio: this.apu,
+    });
+    memory = new DmgMemoryBus({
+      cartridge: this.cartridge, videoRam: this.videoRam, workRam: new DmgWorkRam(),
+      oam: this.oam, unusable: new DmgUnusableMemory(), io,
+      interruptFlags: this.interrupts, highRam: new DmgHighRam(),
+      interruptEnable: this.interruptEnable,
+    }, this.ppuRegisters);
+    this.memory = memory;
+
+    this.cpu = new DmgCpu(this.memory, {
+      interruptFlags: this.interrupts,
+      interruptEnable: this.interruptEnable,
+      advanceHardware: tCycles => {
+        this.timer.tick(tCycles);
+        this.apu.tick(tCycles);
+        this.dma.tick(tCycles);
+        this.ppu.step(tCycles / 4);
+      },
+    });
+    this.cpu.reset(postBoot);
+  }
+
+  stepInstruction(): number { return this.cpu.step(); }
+
+  runInstructions(count: number): number {
+    if (!Number.isInteger(count) || count < 0) throw new RangeError("Instruction count must be a non-negative integer.");
+    let cycles = 0;
+    for (let i = 0; i < count; i += 1) cycles += this.stepInstruction();
+    return cycles;
+  }
+}
