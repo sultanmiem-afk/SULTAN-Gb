@@ -38,7 +38,8 @@ export class DmgApu implements MemoryMappedDevice {
   private nr50 = 0;
   private nr51 = 0;
   private samplePhase = 0;
-  private samples: number[] = [];
+  private sampleBuffer = new Float32Array(4096);
+  private sampleLength = 0;
   private readonly mixedSample = { left: 0, right: 0 };
 
   constructor(private readonly unimplemented: MemoryMappedDevice, options: DmgApuOptions = {}) {
@@ -68,16 +69,29 @@ export class DmgApu implements MemoryMappedDevice {
         this.samplePhase -= APU_CLOCK_HZ;
         if (this.powered) this.mixer.mixInto(this.nr50, this.nr51, this.mixedSample);
         else { this.mixedSample.left = 0; this.mixedSample.right = 0; }
-        this.samples.push(this.mixedSample.left, this.mixedSample.right);
+        this.appendSample(this.mixedSample.left, this.mixedSample.right);
       }
     }
   }
 
   /** Drain interleaved stereo samples (L, R, L, R...) as Float32 values. */
   drainSamples(): Float32Array {
-    const output = Float32Array.from(this.samples);
-    this.samples = [];
+    const output = this.sampleBuffer.slice(0, this.sampleLength);
+    this.sampleLength = 0;
     return output;
+  }
+
+  private appendSample(left: number, right: number): void {
+    const required = this.sampleLength + 2;
+    if (required > this.sampleBuffer.length) {
+      let capacity = this.sampleBuffer.length;
+      while (capacity < required) capacity *= 2;
+      const expanded = new Float32Array(capacity);
+      expanded.set(this.sampleBuffer.subarray(0, this.sampleLength));
+      this.sampleBuffer = expanded;
+    }
+    this.sampleBuffer[this.sampleLength++] = left;
+    this.sampleBuffer[this.sampleLength++] = right;
   }
 
   read8(address: number): number {
@@ -128,7 +142,7 @@ export class DmgApu implements MemoryMappedDevice {
       this.pulse1.powerOff(); this.pulse2.powerOff();
       this.wave.powerOff(); this.noise.powerOff();
       this.frameSequencer.reset(); this.mixer.reset();
-      this.samplePhase = 0; this.samples = [];
+      this.samplePhase = 0; this.sampleLength = 0;
     } else {
       this.wave.clearSampleBuffer();
       this.frameSequencer.reset();
