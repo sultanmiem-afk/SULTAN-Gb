@@ -47,7 +47,7 @@ export class DmgEmulator {
     this.oam = new DmgOam();
     this.ppuRegisters = new DmgPpuRegisters();
     this.renderer = new DmgPpuScanlineRenderer(this.ppuRegisters, this.videoRam, this.oam);
-    this.ppu = new DmgPpuTiming(this.ppuRegisters, this.interrupts, this.renderer);
+    this.ppu = new DmgPpuTiming(this.ppuRegisters, this.interrupts, this.renderer);\n    if (postBoot) {\n      this.ppuRegisters.write8(0xff40, 0x91);\n      this.ppuRegisters.write8(0xff41, 0x80);\n      this.ppuRegisters.write8(0xff47, 0xfc);\n      this.ppuRegisters.write8(0xff48, 0xff);\n      this.ppuRegisters.write8(0xff49, 0xff);\n    }
 
     let memory: DmgMemoryBus;
     this.dma = new DmgOamDma({ read8: address => memory.read8(address) }, this.oam);
