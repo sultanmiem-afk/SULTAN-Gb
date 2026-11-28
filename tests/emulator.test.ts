@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DmgEmulator } from "../src/system/emulator";
+import { InterruptSource } from "../src/memory/interrupt-flags";
 
 function makeRom(program: number[]): Uint8Array {
   const rom = new Uint8Array(0x8000);
@@ -24,7 +25,7 @@ describe("integrated DMG emulator", () => {
     machine.serial.write8(0xff02, 0x81);
     machine.runInstructions(1024);
     expect(machine.serial.isTransferring).toBe(false);
-    expect(machine.interrupts.isRequested(3)).toBe(true);
+    expect(machine.interrupts.isRequested(InterruptSource.Serial)).toBe(true);
   });
 
   it("exposes framebuffer and cartridge metadata", () => {
