@@ -80,6 +80,41 @@ describe("DMG timer clock", () => {
     expect(timer.read8(TIMA_ADDRESS)).toBe(0);
   });
 
+
+  it("clocks DIV-APU on the falling edge of divider bit 12", () => {
+    const apuClock = vi.fn();
+    const interrupts = { request: vi.fn() };
+    const timer = new DmgTimer(interrupts, apuClock);
+
+    timer.tick(8191);
+    expect(apuClock).not.toHaveBeenCalled();
+    timer.tick(1);
+    expect(apuClock).toHaveBeenCalledTimes(1);
+
+    timer.tick(8191);
+    expect(apuClock).toHaveBeenCalledTimes(1);
+    timer.tick(1);
+    expect(apuClock).toHaveBeenCalledTimes(2);
+  });
+
+  it("clocks DIV-APU when DIV reset creates a falling edge", () => {
+    const apuClock = vi.fn();
+    const timer = new DmgTimer({ request: vi.fn() }, apuClock);
+    timer.tick(4096);
+    expect(apuClock).not.toHaveBeenCalled();
+
+    timer.write8(DIV_ADDRESS, 0);
+    expect(apuClock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not clock DIV-APU when DIV reset occurs while its signal is low", () => {
+    const apuClock = vi.fn();
+    const timer = new DmgTimer({ request: vi.fn() }, apuClock);
+    timer.tick(2048);
+    timer.write8(DIV_ADDRESS, 0);
+    expect(apuClock).not.toHaveBeenCalled();
+  });
+
   it("increments TIMA on a falling edge caused by DIV reset", () => {
     const { timer } = makeTimer();
     timer.write8(TAC_ADDRESS, 0x05); // enabled, divider bit 3
