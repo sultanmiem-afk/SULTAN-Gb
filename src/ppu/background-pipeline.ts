@@ -113,19 +113,19 @@ export class DmgBackgroundPixelPipeline {
 
     if (this.startupDelay > 0) {
       this.startupDelay -= 1;
-      return undefined;
+      return -1;
     }
     if (this.windowRestartDelay > 0) {
       this.windowRestartDelay -= 1;
-      return undefined;
+      return -1;
     }
 
     this.fetcher.stepDot();
     const colorId = this.fifo.pop();
-    if (colorId === undefined) return undefined;
+    if (colorId === undefined) return -1;
     if (this.discard > 0) {
       this.discard -= 1;
-      return undefined;
+      return -1;
     }
 
     const x = this.screenX;
