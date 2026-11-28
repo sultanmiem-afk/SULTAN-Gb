@@ -85,8 +85,8 @@ describe("DMG Pulse 2 channel", () => {
     pulse.write8(NR21_ADDRESS, 0xc0);
     pulse.write8(NR22_ADDRESS, 0xf0);
     pulse.write8(NR23_ADDRESS, 0xff);
-    pulse.write8(NR24_ADDRESS, 0x87);
     pulse.tick(100);
+    pulse.write8(NR24_ADDRESS, 0x87);
     expect(pulse.sample()).toBe(0);
     pulse.tick(4);
     expect(pulse.sample()).toBe(15);
@@ -164,7 +164,8 @@ describe("DMG Pulse 2 channel", () => {
     const pulse = new DmgPulse2();
     pulse.write8(NR21_ADDRESS, 0xc0);
     pulse.write8(NR22_ADDRESS, 0x99);
-    pulse.write8(NR24_ADDRESS, 0x80);
+    pulse.write8(NR23_ADDRESS, 0xff);
+    pulse.write8(NR24_ADDRESS, 0x87);
     pulse.tick(4);
     pulse.clockEnvelope();
     expect(pulse.sample()).toBe(10);
@@ -174,7 +175,8 @@ describe("DMG Pulse 2 channel", () => {
     const pulse = new DmgPulse2();
     pulse.write8(NR21_ADDRESS, 0xc0);
     pulse.write8(NR22_ADDRESS, 0xa1);
-    pulse.write8(NR24_ADDRESS, 0x80);
+    pulse.write8(NR23_ADDRESS, 0xff);
+    pulse.write8(NR24_ADDRESS, 0x87);
     pulse.tick(4);
     pulse.clockEnvelope();
     expect(pulse.sample()).toBe(9);
