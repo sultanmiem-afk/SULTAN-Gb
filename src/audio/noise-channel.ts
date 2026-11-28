@@ -157,7 +157,7 @@ export class DmgNoiseChannel implements MemoryMappedDevice {
     return ((this.nr43 >>> 4) & 0x0f) >= 14;
   }
 
-  private envelopePeriod(): {
+  private envelopePeriod(): number {
     return this.nr42 & 0x07;
   }
 
