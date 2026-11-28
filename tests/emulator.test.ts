@@ -28,6 +28,21 @@ describe("integrated DMG emulator", () => {
     expect(machine.interrupts.isRequested(InterruptSource.Serial)).toBe(true);
   });
 
+  it("runs a complete visible frame to the VBlank boundary", () => {
+    const machine = new DmgEmulator(makeRom(Array(0x100).fill(0x00)));
+    const cycles = machine.runFrame();
+    expect(cycles).toBeGreaterThan(0);
+    expect(machine.ppu.frame).toBe(1);
+    expect(machine.ppuRegisters.ly).toBe(144);
+    expect(machine.ppuRegisters.mode).toBe(1);
+    expect(machine.interrupts.isRequested(InterruptSource.VBlank)).toBe(true);
+  });
+
+  it("rejects frame stepping when LCD is disabled", () => {
+    const machine = new DmgEmulator(makeRom([0x00]), false);
+    expect(() => machine.runFrame()).toThrow(/LCD is disabled/);
+  });
+
   it("exposes framebuffer and cartridge metadata", () => {
     const machine = new DmgEmulator(makeRom([0x00]));
     expect(machine.renderer.framebuffer).toHaveLength(160 * 144);
