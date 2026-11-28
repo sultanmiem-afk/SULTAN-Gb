@@ -34,13 +34,13 @@ export class DmgCpuAlu {
   }
   cp(a: number, b: number): void { this.sub(a, b); }
   inc(value: number): AluResult {
-    this.bytes(value); const result = (value + 1) & 0xff;
+    this.byte(value); const result = (value + 1) & 0xff;
     const carry = this.registers.getFlag(CpuFlag.C);
     this.flags(result === 0, false, (value & 0xf) === 0xf, carry);
     return { value: result, cycles: 1 };
   }
   dec(value: number): AluResult {
-    this.bytes(value); const result = (value - 1) & 0xff;
+    this.byte(value); const result = (value - 1) & 0xff;
     const carry = this.registers.getFlag(CpuFlag.C);
     this.flags(result === 0, true, (value & 0xf) === 0, carry);
     return { value: result, cycles: 1 };
@@ -55,7 +55,7 @@ export class DmgCpuAlu {
   private flags(z: boolean, n: boolean, h: boolean, c: boolean): void {
     this.registers.f = (z ? CpuFlag.Z : 0) | (n ? CpuFlag.N : 0) | (h ? CpuFlag.H : 0) | (c ? CpuFlag.C : 0);
   }
-  private bytes(a: number, b: number): void {
+  private byte(value: number): void {\n    if (!Number.isInteger(value) || value < 0 || value > 0xff) throw new RangeError("ALU operand must be a byte.");\n  }\n  private bytes(a: number, b: number): void {
     for (const value of [a, b]) if (!Number.isInteger(value) || value < 0 || value > 0xff) throw new RangeError("ALU operands must be bytes.");
   }
   private carry(value: number): void { if (value !== 0 && value !== 1) throw new RangeError("Carry input must be 0 or 1."); }
