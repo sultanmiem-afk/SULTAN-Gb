@@ -292,15 +292,16 @@ function releaseLabel(title: string): string {
   const date = releaseDates[title.trim().toUpperCase()];
   return date ? new Date(date+"T00:00:00").toLocaleDateString("ar-SA",{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}) : "تاريخ الإصدار غير متوفر";
 }
-function showGames(files: File[], folderName: string): void {
+async function showGames(files: File[], folderName: string): Promise<void> {
   gameGrid.replaceChildren();
   const roms = files.filter(file => /\.gb$/i.test(file.name));
   document.querySelector("#folder-description")!.textContent = "المجلد: "+folderName+" · اختر لعبة للبدء.";
   document.querySelector("#library-count")!.textContent = roms.length+" GAME(S)";
   for(const file of roms) {
     const card=document.createElement("button"); card.type="button"; card.className="game-card";
-    const title=parseGameTitle(file,new Uint8Array(0)); 
-    const coverFile=files.find(item => new RegExp("^"+file.name.replace(/\.gb$/i,"").replace(/[.*+?^${}()|[\]\\]/g,"\\saveButton.addEventListener("click", () => {")+"\\.(png|jpe?g|webp)$","i").test(item.name));
+    const title=parseGameTitle(file,new Uint8Array(await file.arrayBuffer()));
+    const stem=file.name.replace(/\.gb$/i,"").toLowerCase();
+    const coverFile=files.find(item => item.name.toLowerCase().startsWith(stem+".") && /\.(png|jpe?g|webp)$/i.test(item.name));
     const img=document.createElement("img"); img.className="game-cover"; img.alt="غلاف "+title; img.src=coverFile?URL.createObjectURL(coverFile):libraryCover(title);
     const name=document.createElement("strong"); name.textContent=title;
     const date=document.createElement("small"); date.textContent=releaseLabel(title);
