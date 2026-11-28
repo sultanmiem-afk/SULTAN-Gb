@@ -75,7 +75,7 @@ describe("DMG APU", () => {
     const div = timer();
     apu.connectTimer(div);
     apu.write8(NR52_ADDRESS, 0x80);
-    div.tick(8192); // DIV bit 12 is now high.
+    div.tick(4096); // DIV bit 12 is now high, before its natural falling edge.
     expect(apu.frameSequencer.getStep()).toBe(0);
     div.write8(0xff04, 0);
     expect(apu.frameSequencer.getStep()).toBe(1);
