@@ -86,6 +86,37 @@ describe("LR35902 interrupt, HALT and STOP behavior", () => {
     expect(cpu.registers.pc).toBe(0x102);
   });
 
+  it("halts hardware clocks in STOP until a joypad request wakes the CPU", () => {
+    const memory = new Uint8Array(0x10000);
+    memory[0x100] = 0x10;
+    memory[0x101] = 0x00;
+    memory[0x102] = 0x00;
+    memory[0xff04] = 0x9a;
+    const flags = new DmgInterruptFlags();
+    let advanced = 0;
+    const bus: MemoryBus = {
+      read8: address => memory[address],
+      write8: (address, value) => { memory[address] = value; },
+    };
+    const cpu = new DmgCpu(bus, { interruptFlags: flags, advanceHardware: cycles => { advanced += cycles; } });
+    cpu.reset(true);
+
+    expect(cpu.step()).toBe(4);
+    expect(memory[0xff04]).toBe(0);
+    expect(advanced).toBe(4);
+    expect(cpu.stopped).toBe(true);
+
+    expect(cpu.step()).toBe(0);
+    expect(cpu.step()).toBe(0);
+    expect(advanced).toBe(4);
+    expect(cpu.totalTCycles).toBe(4);
+
+    flags.request(InterruptSource.Joypad);
+    expect(cpu.step()).toBe(4);
+    expect(cpu.stopped).toBe(false);
+    expect(advanced).toBe(8);
+  });
+
   it("wakes from STOP on an enabled pending interrupt", () => {
     const { cpu, flags } = setup([0x10, 0x00, 0x00]);
     expect(cpu.step()).toBe(4);
