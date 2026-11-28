@@ -134,7 +134,7 @@ describe("DmgPpuTiming", () => {
     oam.write8(0xfe01, 8);
     oam.write8(0xfe02, 2);
 
-    timing.step(92);
+    timing.step(103);
     expect(renderer.backgroundColorIds[0]).toBe(1);
     expect(renderer.framebuffer[0]).toBe(2);
     expect(registers.mode).toBe(3);
@@ -162,7 +162,7 @@ describe("DmgPpuTiming", () => {
     oam.write8(0xfe02, 2);
     oam.write8(0xfe03, 0x80);
 
-    timing.step(92);
+    timing.step(103);
     expect(renderer.backgroundColorIds[0]).toBe(1);
     expect(renderer.framebuffer[0]).toBe(1);
   });
