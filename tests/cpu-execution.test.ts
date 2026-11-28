@@ -160,6 +160,19 @@ describe("LR35902 CPU execution", () => {
     }
   });
 
+  it("advances attached hardware once per four-T-cycle machine cycle", () => {
+    const ticks: number[] = [];
+    const { cpu } = setup([0x3e,0x42]);
+    const clocked = new DmgCpu(
+      { read8: address => address === 0x100 ? 0x3e : address === 0x101 ? 0x42 : 0, write8: () => {} },
+      { advanceHardware: cycles => ticks.push(cycles) },
+    );
+    clocked.reset(true);
+    expect(clocked.step()).toBe(8);
+    expect(ticks).toEqual([4, 4]);
+    expect(cpu.registers.pc).toBe(0x100);
+  });
+
   it("advances attached hardware by returned T-cycles", () => {
     const ticks: number[] = [];
     const memory = new Uint8Array(0x10000); memory[0x100] = 0;
