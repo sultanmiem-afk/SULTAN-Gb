@@ -364,7 +364,7 @@ async function showNativeGames(games: NativeGame[], folderName: string): Promise
     const card = document.createElement("button");
     card.type = "button";
     card.className = "game-card";
-    const title = game.name.replace(/\\.gb$/i, "");
+    const title = game.name.replace(/\.gb$/i, "");
     const img = document.createElement("img");
     img.className = "game-cover";
     img.alt = "غلاف " + title;
