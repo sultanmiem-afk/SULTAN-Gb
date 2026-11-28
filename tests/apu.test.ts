@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DmgApu } from "../src/audio/apu";
-import { DmgTimer, NR14_ADDRESS as TIMER_NR14_UNUSED } from "../src/memory/timer";
+import { DmgTimer } from "../src/memory/timer";
 import { NR10_ADDRESS, NR12_ADDRESS, NR14_ADDRESS } from "../src/audio/pulse1";
 import { NR21_ADDRESS, NR22_ADDRESS, NR24_ADDRESS } from "../src/audio/pulse2";
 import { NR30_ADDRESS, NR31_ADDRESS, NR34_ADDRESS, WAVE_RAM_START } from "../src/audio/wave-channel";
