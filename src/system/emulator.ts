@@ -8,6 +8,7 @@ import { createDmgHardwareIo } from "../memory/hardware-io";
 import { DmgMemoryBus } from "../memory/memory-bus";
 import { DmgOam } from "../memory/oam";
 import { DmgOamDma } from "../memory/dma";
+import { DmgDmaCpuBus } from "../memory/dma-cpu-bus";
 import { DmgTimer } from "../memory/timer";
 import { DmgUnusableMemory } from "../memory/unusable";
 import { DmgVideoRam } from "../memory/video-ram";
@@ -63,7 +64,7 @@ export class DmgEmulator {
     }, this.ppuRegisters);
     this.memory = memory;
 
-    this.cpu = new DmgCpu(this.memory, {
+    this.cpu = new DmgCpu(new DmgDmaCpuBus(this.memory, this.dma), {
       interruptFlags: this.interrupts,
       interruptEnable: this.interruptEnable,
       advanceHardware: tCycles => {
