@@ -22,14 +22,29 @@ A Nintendo Game Boy (DMG) emulator written from scratch in TypeScript.
 ## Roadmap
 
 - [x] Phase 1 — Project foundation and source layout
-- [ ] Phase 2 — Memory bus and address map
+- [x] Phase 2 — Memory bus and address map
 - [ ] Phase 3 — CPU registers, instruction decoder, and execution
 - [ ] Phase 4 — PPU and DMG rendering
-- [ ] Phase 5 — Timer, interrupts, DMA, and joypad
-- [ ] Phase 6 — APU audio
-- [ ] Phase 7 — Cartridge and MBC support
+- [x] Phase 5 — Timer, interrupts, DMA, and joypad
+- [x] Phase 6 — APU audio
+- [x] Phase 7 — Cartridge and MBC support (ROM-only, MBC1, MBC3, MBC5)
 - [ ] Phase 8 — Test ROM compatibility and accuracy
 - [ ] Phase 9 — Browser controls, save states, and polish
+
+
+## Implemented subsystems
+
+- **Memory:** DMG address decoder, WRAM/HRAM/VRAM/OAM, echo RAM, I/O routing, IF/IE and CPU access gates.
+- **CPU:** LR35902 register file, ALU, primary and CB-prefixed opcode decoder, interrupt dispatch, EI delay, HALT/STOP and HALT bug handling. ROM test-suite accuracy is not yet certified.
+- **PPU:** DMG tile maps, BG/window fetcher and FIFO, scanline framebuffer, sprite rendering, palettes, LCD modes, VBlank/STAT interrupts and mode-dependent CPU VRAM/OAM access. Sprite fetch stalls and mid-scanline register effects remain accuracy work.
+- **Timing/input:** DIV/TIMA, joypad matrix, OAM DMA and CPU HRAM-only bus access during DMA; serial shift register with internal clock and interrupt.
+- **Audio:** Four DMG channels, frame sequencer, stereo routing, mixer and sampled output.
+- **Cartridges:** ROM-only, MBC1, MBC3 RTC and MBC5 bank selection; battery RAM/RTC save-data import/export.
+- **Browser shell:** ROM file loading, keyboard/touch controls, pause/reset and cartridge save-data import/export.
+
+## Accuracy status
+
+Passing unit tests validates the implemented behaviors in isolation; it does not establish full game compatibility or cycle-perfect hardware emulation. The CPU, PPU timing, serial-link behavior, and cartridge edge cases still require external test-ROM coverage. Production build remains deferred until those phases are complete.
 
 ## Development
 
