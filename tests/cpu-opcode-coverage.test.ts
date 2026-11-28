@@ -37,11 +37,23 @@ describe("LR35902 opcode decode coverage", () => {
     expect(executed).toBe(245);
   });
 
+  it("keeps the low flag nibble clear after every CB operation", () => {
+    for (let opcode = 0; opcode < 0x100; opcode += 1) {
+      const cpu = createCpu([0xcb, opcode]);
+      cpu.registers.f = 0xff;
+      cpu.step();
+      expect(cpu.registers.f & 0x0f, `CB opcode 0x${opcode.toString(16)} flag low nibble`).toBe(0);
+    }
+  });
+
   it("executes all 256 CB-prefixed opcodes", () => {
     for (let opcode = 0; opcode < 0x100; opcode += 1) {
       const cpu = createCpu([0xcb, opcode]);
       expect(() => cpu.step(), `CB opcode 0x${opcode.toString(16)} must execute`).not.toThrow();
-      expect(cpu.totalTCycles).toBeGreaterThan(0);
+      const group = opcode >>> 6;
+      const target = opcode & 7;
+      const expectedCycles = target === 6 ? (group === 1 ? 12 : 16) : 8;
+      expect(cpu.totalTCycles, `CB opcode 0x${opcode.toString(16)} cycle count`).toBe(expectedCycles);
     }
   });
 });
