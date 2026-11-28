@@ -135,8 +135,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
 
   /** Clock the volume envelope (frame-sequencer step 7). */
   clockEnvelope(): void {
-    const period = this.envelopePeriod();
-    if (period === 0) return;
+    const period = this.envelopePeriod() || 8;
 
     if (this.envelopeTimer > 0) this.envelopeTimer -= 1;
     if (this.envelopeTimer !== 0) return;
@@ -175,7 +174,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
     this.dutyPosition = 0;
 
     this.envelopeVolume = (this.nr12 >>> 4) & 0x0f;
-    this.envelopeTimer = this.envelopePeriod();
+    this.envelopeTimer = this.envelopePeriod() || 8;
 
     this.sweepShadowFrequency = this.frequency;
     this.sweepTimer = this.sweepPeriod() || 8;
