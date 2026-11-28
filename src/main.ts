@@ -379,7 +379,8 @@ async function showNativeGames(games: NativeGame[], folderName: string): Promise
   }
   libraryStatus.textContent = games.length ? "تم الوصول للمجلد. اختر لعبة للبدء." : "المجلد لا يحتوي على ملفات .gb.";
 }
-\nconst folderInput = document.querySelector<HTMLInputElement>("#folder-input")!;
+
+const folderInput = document.querySelector<HTMLInputElement>("#folder-input")!;
 const libraryView = document.querySelector<HTMLElement>("#library-view")!;
 const workspace = document.querySelector<HTMLElement>("#workspace")!;
 const gameGrid = document.querySelector<HTMLDivElement>("#game-grid")!;
