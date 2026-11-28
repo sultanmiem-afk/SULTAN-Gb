@@ -208,6 +208,19 @@ describe("DMG Pulse 1 channel", () => {
     expect(pulse.sample()).toBe(10);
   });
 
+  it("treats an envelope period of zero as eight envelope clocks", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0xc0);
+    pulse.write8(NR12_ADDRESS, 0x98); // initial 9, increase, period 0
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.write8(NR14_ADDRESS, 0x87);
+    pulse.tick(4);
+    for (let step = 0; step < 7; step += 1) pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(9);
+    pulse.clockEnvelope();
+    expect(pulse.sample()).toBe(10);
+  });
+
   it("rejects invalid cycle counts", () => {
     const pulse = new DmgPulse1();
     expect(() => pulse.tick(-1)).toThrow(RangeError);
