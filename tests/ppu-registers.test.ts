@@ -5,7 +5,7 @@ describe("DmgPpuRegisters", () => {
   it("starts with deterministic zeroed register storage", () => {
     const ppu = new DmgPpuRegisters();
     for (const address of Object.values(R)) {
-      expect(ppu.read8(address)).toBe(0);
+      if (address !== R.STAT) expect(ppu.read8(address)).toBe(0);
     }
     expect(ppu.read8(R.STAT)).toBe(0x84);
     expect(ppu.lcdEnabled).toBe(false);
