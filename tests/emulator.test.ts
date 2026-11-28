@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DmgEmulator } from "../src/system/emulator";
 import { InterruptSource } from "../src/memory/interrupt-flags";
+import { DmgSerialCable } from "../src/memory/serial-cable";
 
 function makeRom(program: number[]): Uint8Array {
   const rom = new Uint8Array(0x8000);
@@ -88,6 +89,20 @@ describe("integrated DMG emulator", () => {
   it("rejects frame stepping when LCD is disabled", () => {
     const machine = new DmgEmulator(makeRom([0x00]), false);
     expect(() => machine.runFrame()).toThrow(/LCD is disabled/);
+  });
+
+  it("connects two integrated emulator instances through a serial cable", () => {
+    const cable = new DmgSerialCable();
+    const left = new DmgEmulator(makeRom([0x00]), true, undefined, cable.endpointA);
+    const right = new DmgEmulator(makeRom([0x00]), true, undefined, cable.endpointB);
+    cable.attach(left.serial, right.serial);
+    left.serial.write8(0xff01, 0x96);
+    right.serial.write8(0xff01, 0x3c);
+    left.serial.write8(0xff02, 0x81);
+    right.serial.write8(0xff02, 0x80);
+    left.serial.tick(4096);
+    expect(left.serial.read8(0xff01)).toBe(0x3c);
+    expect(right.serial.read8(0xff01)).toBe(0x96);
   });
 
   it("boots through an optional DMG boot ROM and maps FF50", () => {
