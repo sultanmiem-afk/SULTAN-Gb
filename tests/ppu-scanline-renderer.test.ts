@@ -178,6 +178,36 @@ describe("DmgPpuScanlineRenderer", () => {
     renderer.finishScanline();
   });
 
+  it("limits each scanline to the first ten OAM-selected sprites", () => {
+    const { registers, vram, oam, renderer } = setup();
+    setSolidTile(vram, 1, 2);
+    registers.write8(R.LCDC, 0x93);
+    for (let index = 0; index < 11; index += 1) {
+      const base = 0xfe00 + index * 4;
+      oam.write8(base, 16);
+      oam.write8(base + 1, 8);
+      oam.write8(base + 2, index === 10 ? 1 : 0);
+    }
+    renderer.renderScanline(0);
+    expect(renderer.framebuffer[0]).toBe(0);
+  });
+
+  it("renders 8x16 sprites using an even base tile and the lower tile for row eight", () => {
+    const { registers, vram, oam, renderer } = setup();
+    vram.write8(0x8020, 0xff);
+    vram.write8(0x8021, 0x00);
+    vram.write8(0x8030, 0x00);
+    vram.write8(0x8031, 0xff);
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 8);
+    oam.write8(0xfe02, 3); // bit 0 ignored in 8x16 mode
+    registers.write8(R.LCDC, 0x97);
+    renderer.renderScanline(0);
+    expect(renderer.framebuffer[0]).toBe(1);
+    renderer.renderScanline(8);
+    expect(renderer.framebuffer[160 * 8]).toBe(2);
+  });
+
   it("rejects scanlines outside the visible display", () => {
     const { renderer } = setup();
     expect(() => renderer.renderScanline(-1)).toThrow(RangeError);
