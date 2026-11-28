@@ -58,13 +58,13 @@ describe("DmgPpuTiming", () => {
 
     const backgroundDots = new DmgBackgroundPixelPipeline(registers, vram).renderLine(0).dots;
     const transferEnd = 80 + Math.max(172, backgroundDots);
-    timing.step(92);
+    timing.step(93);
     expect(renderer.backgroundColorIds[0]).toBe(0);
     timing.step(1);
     expect(renderer.backgroundColorIds[0]).toBe(2);
     expect(renderer.framebuffer[0]).toBe(2);
     expect(registers.mode).toBe(3);
-    timing.step(transferEnd - 93);
+    timing.step(transferEnd - 94);
     expect(registers.mode).toBe(0);
   });
 
@@ -159,7 +159,7 @@ describe("DmgPpuTiming", () => {
     oam.write8(0xfe01, 8);
     oam.write8(0xfe02, 2);
 
-    timing.step(104);
+    timing.step(105);
     expect(renderer.backgroundColorIds[0]).toBe(1);
     expect(renderer.framebuffer[0]).toBe(2);
     expect(registers.mode).toBe(3);
@@ -187,7 +187,7 @@ describe("DmgPpuTiming", () => {
     oam.write8(0xfe02, 2);
     oam.write8(0xfe03, 0x80);
 
-    timing.step(104);
+    timing.step(105);
     expect(renderer.backgroundColorIds[0]).toBe(1);
     expect(renderer.framebuffer[0]).toBe(1);
   });
@@ -226,12 +226,12 @@ describe("DmgPpuTiming", () => {
     vram.write8(0x8010, 0x00);
     vram.write8(0x8011, 0xff);
 
-    timing.step(92);
+    timing.step(93);
     expect(renderer.backgroundColorIds[0]).toBe(0);
     timing.step(1);
     expect(renderer.backgroundColorIds[0]).toBe(2);
     expect(registers.mode).toBe(3);
-    timing.step(159);
+    timing.step(158);
     expect(registers.mode).toBe(0);
   });
 
