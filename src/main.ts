@@ -222,7 +222,7 @@ saveButton.addEventListener("click", () => {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = (machine.cartridge.header.title || "pocket-dmg") + ".sav";
+  anchor.download = (machine.cartridge.header.title || "360Boy") + ".sav";
   anchor.click();
   URL.revokeObjectURL(url);
   setStatus("CARTRIDGE SAVE EXPORTED");
