@@ -13,6 +13,7 @@ import type { MemoryMappedDevice } from "../src/memory/memory-device";
 import { DmgOam } from "../src/memory/oam";
 import { DmgVideoRam } from "../src/memory/video-ram";
 import { DmgWorkRam } from "../src/memory/work-ram";
+import { DmgTimer, DIV_ADDRESS, TIMA_ADDRESS, TMA_ADDRESS, TAC_ADDRESS } from "../src/memory/timer";
 
 function createDevice(initial = 0): MemoryMappedDevice & { read: ReturnType<typeof vi.fn>; write: ReturnType<typeof vi.fn> } {
   let value = initial;
@@ -169,12 +170,15 @@ describe("DMG memory bus integration", () => {
     const flags = new DmgInterruptFlags();
     const highRam = new DmgHighRam();
     const enable = new DmgInterruptEnable();
-    const io = new DmgIoRegisters([], fallback);
+    const timer = new DmgTimer(flags);
+    const io = new DmgIoRegisters([
+      { start: DIV_ADDRESS, end: TAC_ADDRESS, device: timer },
+    ], fallback);
     const devices: MemoryBusDevices = {
       cartridge, videoRam, workRam, oam, unusable, io,
       interruptFlags: flags, highRam, interruptEnable: enable,
     };
-    return { bus: new DmgMemoryBus(devices), workRam, fallback, flags, enable };
+    return { bus: new DmgMemoryBus(devices), workRam, fallback, flags, enable, timer };
   }
 
   it("routes RAM devices and aliases echo RAM to WRAM", () => {
@@ -203,6 +207,31 @@ describe("DMG memory bus integration", () => {
     expect(bus.read8(0xff00)).toBe(0x42);
     expect(fallback.read8).toHaveBeenCalledWith(0xff00);
     expect(bus.read8(0xfea0)).toBe(0xff);
+  });
+
+  it("routes DIV, TIMA, TMA, and TAC through the I/O router", () => {
+    const { bus, timer } = makeBus();
+    bus.write8(TMA_ADDRESS, 0x6a);
+    bus.write8(TIMA_ADDRESS, 0x25);
+    bus.write8(TAC_ADDRESS, 0x05);
+    expect(bus.read8(TMA_ADDRESS)).toBe(0x6a);
+    expect(bus.read8(TIMA_ADDRESS)).toBe(0x25);
+    timer.tick(8);
+    expect(bus.read8(DIV_ADDRESS)).toBe(0);
+    expect(bus.read8(TIMA_ADDRESS)).toBe(0x25);
+  });
+
+  it("requests the Timer interrupt through IF after overflow reload", () => {
+    const { bus, timer } = makeBus();
+    bus.write8(TMA_ADDRESS, 0x73);
+    bus.write8(TIMA_ADDRESS, 0xff);
+    bus.write8(TAC_ADDRESS, 0x05);
+    timer.tick(16);
+    expect(bus.read8(TIMA_ADDRESS)).toBe(0);
+    expect(bus.read8(0xff0f)).toBe(0xe0);
+    timer.tick(4);
+    expect(bus.read8(TIMA_ADDRESS)).toBe(0x73);
+    expect(bus.read8(0xff0f)).toBe(0xe4);
   });
 
   it("rejects invalid addresses, writes, and invalid device reads", () => {
