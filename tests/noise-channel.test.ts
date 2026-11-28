@@ -116,6 +116,22 @@ describe("DMG Noise channel timer and LFSR", () => {
     expect(noise.getLfsr()).toBe(0x7fff);
   });
 
+
+  it("uses a new NR43 period on the next timer reload without resetting the current countdown", () => {
+    const noise = makeNoise(0x00);
+    noise.tick(4);
+    noise.write8(NR43_ADDRESS, 0x01);
+    noise.tick(3);
+    expect(noise.getLfsr()).toBe(0x7fff);
+    noise.tick(1);
+    expect(noise.getLfsr()).toBe(0x3fff);
+
+    noise.tick(15);
+    expect(noise.getLfsr()).toBe(0x3fff);
+    noise.tick(1);
+    expect(noise.getLfsr()).not.toBe(0x3fff);
+  });
+
   it("stops LFSR clocks immediately when NR43 changes to shift 14", () => {
     const noise = makeNoise(0x00);
     noise.tick(4);
