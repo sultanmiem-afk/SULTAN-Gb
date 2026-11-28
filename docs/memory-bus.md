@@ -14,6 +14,8 @@ for that region. Address classification remains centralized in
 - `MemoryBusDevices`: the required device connections for a DMG system.
 - `DmgMemoryBus`: validates requests, resolves the target device, and routes
   reads and writes.
+- `DmgWorkRam`: concrete 8 KiB WRAM device connected through the `workRam`
+  slot in `MemoryBusDevices`.
 
 ## Routing
 
@@ -29,6 +31,9 @@ for that region. Address classification remains centralized in
 | FF00-FF7F | I/O registers |
 | FF80-FFFE | HRAM |
 | FFFF | Interrupt Enable register |
+
+`DmgWorkRam` implements the WRAM slot with one 8 KiB byte array. The bus can
+receive it as `workRam: new DmgWorkRam()` when the full device set is assembled.
 
 The cartridge device owns both cartridge windows because the mapper controls
 which ROM or external RAM bank is visible. Echo RAM is not a separate memory
