@@ -177,6 +177,65 @@ describe("DMG Wave channel playback", () => {
     expect(wave.isEnabled()).toBe(false);
   });
 
+
+  it("uses the full 4096-T-cycle period at frequency zero", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR32_ADDRESS, 0x20);
+    wave.write8(NR33_ADDRESS, 0x00);
+    wave.write8(NR34_ADDRESS, 0x80);
+    wave.tick(4095);
+    expect(wave.getSamplePosition()).toBe(0);
+    wave.tick(1);
+    expect(wave.getSamplePosition()).toBe(1);
+  });
+
+  it("does not advance while disabled, even when ticking many cycles", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR33_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0x80);
+    wave.write8(NR30_ADDRESS, 0);
+    wave.tick(10000);
+    expect(wave.getSamplePosition()).toBe(0);
+    expect(wave.isEnabled()).toBe(false);
+  });
+
+  it("does not enable on trigger when the Wave DAC is off", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(NR34_ADDRESS, 0x80);
+    expect(wave.isEnabled()).toBe(false);
+    expect(wave.sample()).toBe(0);
+  });
+
+  it("does not decrement length when the length-enable bit is clear", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR31_ADDRESS, 0xfe);
+    wave.write8(NR34_ADDRESS, 0x80);
+    wave.clockLength();
+    expect(wave.getLengthCounter()).toBe(2);
+    expect(wave.isEnabled()).toBe(true);
+  });
+
+  it("resets the sample position when retriggered", () => {
+    const wave = makeWave();
+    wave.tick(4);
+    expect(wave.getSamplePosition()).toBe(2);
+    wave.write8(NR34_ADDRESS, 0x87);
+    expect(wave.getSamplePosition()).toBe(0);
+  });
+
+  it("produces the same position for combined and split tick calls", () => {
+    const combined = makeWave();
+    const split = makeWave();
+    combined.tick(1000);
+    split.tick(137);
+    split.tick(263);
+    split.tick(600);
+    expect(split.getSamplePosition()).toBe(combined.getSamplePosition());
+  });
+
   it("rejects invalid T-cycle counts", () => {
     const wave = new DmgWaveChannel();
     expect(() => wave.tick(-1)).toThrow(RangeError);
