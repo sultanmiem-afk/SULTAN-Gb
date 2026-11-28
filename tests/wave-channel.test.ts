@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+import {
+  DmgWaveChannel,
+  NR30_ADDRESS,
+  NR31_ADDRESS,
+  NR32_ADDRESS,
+  NR33_ADDRESS,
+  NR34_ADDRESS,
+  WAVE_RAM_END,
+  WAVE_RAM_START,
+} from "../src/audio/wave-channel";
+
+function makeWave() {
+  const wave = new DmgWaveChannel();
+  wave.write8(NR30_ADDRESS, 0x80);
+  wave.write8(NR32_ADDRESS, 0x20);
+  wave.write8(NR33_ADDRESS, 0xff);
+  wave.write8(NR34_ADDRESS, 0x87);
+  return wave;
+}
+
+describe("DMG Wave channel registers", () => {
+  it("returns hardware-style masks for NR30-NR34", () => {
+    const wave = new DmgWaveChannel();
+    expect(wave.read8(NR30_ADDRESS)).toBe(0x7f);
+    expect(wave.read8(NR31_ADDRESS)).toBe(0xff);
+    expect(wave.read8(NR32_ADDRESS)).toBe(0x9f);
+    expect(wave.read8(NR33_ADDRESS)).toBe(0xff);
+    expect(wave.read8(NR34_ADDRESS)).toBe(0xbf);
+  });
+
+  it("stores DAC, output level, length, and frequency configuration", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR31_ADDRESS, 0x55);
+    wave.write8(NR32_ADDRESS, 0x60);
+    wave.write8(NR33_ADDRESS, 0x34);
+    wave.write8(NR34_ADDRESS, 0x42);
+    expect(wave.read8(NR30_ADDRESS)).toBe(0xff);
+    expect(wave.read8(NR32_ADDRESS)).toBe(0xff);
+    expect(wave.read8(NR34_ADDRESS)).toBe(0xff);
+    expect(wave.getFrequency()).toBe(0x234);
+    expect(wave.getLengthCounter()).toBe(171);
+  });
+
+  it("rejects invalid register addresses and byte values", () => {
+    const wave = new DmgWaveChannel();
+    expect(() => wave.read8(0xff20)).toThrow(RangeError);
+    expect(() => wave.write8(0xff2f, 0)).toThrow(RangeError);
+    expect(() => wave.write8(NR30_ADDRESS, 256)).toThrow(RangeError);
+  });
+});
+
+describe("DMG Wave RAM", () => {
+  it("stores all sixteen wave RAM bytes", () => {
+    const wave = new DmgWaveChannel();
+    for (let address = WAVE_RAM_START; address <= WAVE_RAM_END; address += 1) {
+      wave.write8(address, address & 0xff);
+      expect(wave.read8(address)).toBe(address & 0xff);
+    }
+  });
+
+  it("rejects invalid wave RAM bytes", () => {
+    const wave = new DmgWaveChannel();
+    expect(() => wave.write8(WAVE_RAM_START, -1)).toThrow(RangeError);
+    expect(() => wave.write8(WAVE_RAM_END, 1.5)).toThrow(RangeError);
+  });
+});
+
+describe("DMG Wave channel playback", () => {
+  it("stays silent until triggered and when the DAC is disabled", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR32_ADDRESS, 0x20);
+    expect(wave.sample()).toBe(0);
+    wave.write8(NR34_ADDRESS, 0x80);
+    expect(wave.isEnabled()).toBe(true);
+    wave.write8(NR30_ADDRESS, 0);
+    expect(wave.isEnabled()).toBe(false);
+    expect(wave.sample()).toBe(0);
+  });
+
+  it("plays the high nibble then low nibble of each wave RAM byte", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(WAVE_RAM_START, 0xab);
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR32_ADDRESS, 0x20);
+    wave.write8(NR33_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0x87);
+    expect(wave.sample()).toBe(10);
+    expect(wave.getSamplePosition()).toBe(0);
+    wave.tick(2);
+    expect(wave.sample()).toBe(11);
+    expect(wave.getSamplePosition()).toBe(1);
+    wave.tick(2);
+    expect(wave.getSamplePosition()).toBe(2);
+  });
+
+  it("applies all four output-level settings", () => {
+    for (const [level, expected] of [[0, 0], [1, 10], [2, 5], [3, 2]] as const) {
+      const wave = new DmgWaveChannel();
+      wave.write8(WAVE_RAM_START, 0xa0);
+      wave.write8(NR30_ADDRESS, 0x80);
+      wave.write8(NR32_ADDRESS, level << 5);
+      wave.write8(NR33_ADDRESS, 0xff);
+      wave.write8(NR34_ADDRESS, 0x87);
+      expect(wave.sample()).toBe(expected);
+    }
+  });
+
+  it("uses a two-T-cycle timer at maximum frequency", () => {
+    const wave = makeWave();
+    wave.write8(WAVE_RAM_START, 0xab);
+    wave.write8(NR33_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0x87);
+    expect(wave.getSamplePosition()).toBe(0);
+    wave.tick(1);
+    expect(wave.getSamplePosition()).toBe(0);
+    wave.tick(1);
+    expect(wave.getSamplePosition()).toBe(1);
+  });
+
+  it("wraps the 32-sample position", () => {
+    const wave = makeWave();
+    for (let step = 0; step < 32; step += 1) wave.tick(2);
+    expect(wave.getSamplePosition()).toBe(0);
+  });
+
+  it("reloads an exhausted length counter to 256 on trigger", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR31_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0xc0);
+    wave.clockLength();
+    expect(wave.getLengthCounter()).toBe(0);
+    wave.write8(NR34_ADDRESS, 0x80);
+    expect(wave.getLengthCounter()).toBe(256);
+  });
+
+  it("expires enabled length and disables the channel", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR31_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0xc0);
+    expect(wave.isEnabled()).toBe(true);
+    wave.clockLength();
+    expect(wave.getLengthCounter()).toBe(0);
+    expect(wave.isEnabled()).toBe(false);
+  });
+
+  it("rejects invalid T-cycle counts", () => {
+    const wave = new DmgWaveChannel();
+    expect(() => wave.tick(-1)).toThrow(RangeError);
+    expect(() => wave.tick(1.5)).toThrow(RangeError);
+  });
+});
