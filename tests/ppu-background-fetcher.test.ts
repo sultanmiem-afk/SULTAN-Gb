@@ -61,7 +61,7 @@ describe("DmgBackgroundFetcher", () => {
 
   it("uses the independent window line counter instead of LY", () => {
     const { registers, vram, fifo, fetcher } = setup();
-    registers.write8(R.LCDC, 0xd1); // window enabled, map 0, unsigned tile data
+    registers.write8(R.LCDC, 0xb1); // window enabled, map 0, unsigned tile data
     vram.write8(0x9800 + 32, 1); // window row 1, tile column 0
     vram.write8(0x8012, 0xff); // tile 1, row 1, low plane
     fetcher.reset(0, true, 9);
