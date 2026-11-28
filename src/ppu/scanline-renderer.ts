@@ -26,6 +26,7 @@ export class DmgPpuScanlineRenderer {
   readonly framebuffer = new Uint8Array(DMG_SCREEN_WIDTH * DMG_SCREEN_HEIGHT);
   /** Raw two-bit BG/window color IDs, before BGP palette mapping. */
   readonly backgroundColorIds = new Uint8Array(DMG_SCREEN_WIDTH);
+  private preparedBackground?: { line: number; windowLine: number; colorIds: Uint8Array; dots: number };
 
   constructor(
     private readonly registers: DmgPpuRegisters,
