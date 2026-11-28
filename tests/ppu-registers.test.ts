@@ -62,7 +62,7 @@ describe("DmgPpuRegisters", () => {
     expect(() => ppu.read8(0xff46)).toThrow(RangeError);
     expect(() => ppu.write8(0xff46, 0)).toThrow(RangeError);
     expect(() => ppu.write8(R.LCDC, 256)).toThrow(RangeError);
-    expect(() => ppu.setMode(4)).toThrow(RangeError);
+    expect(() => ppu.setMode(4 as never)).toThrow(RangeError);
     expect(() => ppu.setScanline(154)).toThrow(RangeError);
   });
 });
