@@ -14,6 +14,13 @@ interface SelectedSprite {
   readonly tile: number;
   readonly flags: number;
 }
+interface PreparedSpritePixelRow {
+  readonly x: number;
+  readonly flags: number;
+  readonly low: number;
+  readonly high: number;
+  readonly palette: number;
+}
 
 /**
  * DMG tile/sprite scanline renderer.
@@ -29,6 +36,7 @@ export class DmgPpuScanlineRenderer {
   private preparedBackground?: { line: number; windowLine: number; colorIds: Uint8Array; dots: number };
   private activePipeline?: DmgBackgroundPixelPipeline;
   private activeLine = -1;
+  private activeSprites: PreparedSpritePixelRow[] = [];
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -48,6 +56,7 @@ export class DmgPpuScanlineRenderer {
     pipeline.beginLine(line, windowLine);
     this.activePipeline = pipeline;
     this.activeLine = line;
+    this.activeSprites = this.prepareSpritePixels(line, this.registers.read8(R.LCDC));
     this.preparedBackground = undefined;
   }
 
@@ -58,7 +67,10 @@ export class DmgPpuScanlineRenderer {
     if (pixel) {
       const offset = this.activeLine * DMG_SCREEN_WIDTH + pixel.x;
       this.backgroundColorIds[pixel.x] = pixel.colorId;
-      this.framebuffer[offset] = this.mapShade(this.registers.read8(R.BGP), pixel.colorId);
+      let shade = this.mapShade(this.registers.read8(R.BGP), pixel.colorId);
+      const spriteShade = this.spriteShadeAt(pixel.x, pixel.colorId);
+      if (spriteShade !== undefined) shade = spriteShade;
+      this.framebuffer[offset] = shade;
     }
     return this.activePipeline.complete;
   }
@@ -67,16 +79,15 @@ export class DmgPpuScanlineRenderer {
   finishScanline(): void {
     if (!this.activePipeline) return;
     if (!this.activePipeline.complete) throw new Error("Cannot finish a scanline before its pixel pipeline completes.");
-    const lineOffset = this.activeLine * DMG_SCREEN_WIDTH;
-    const lcdc = this.registers.read8(R.LCDC);
-    if ((lcdc & 0x02) !== 0) this.renderSprites(this.activeLine, lineOffset, lcdc);
     this.activePipeline = undefined;
     this.activeLine = -1;
+    this.activeSprites = [];
   }
 
   abortScanline(): void {
     this.activePipeline = undefined;
     this.activeLine = -1;
+    this.activeSprites = [];
     this.preparedBackground = undefined;
   }
 
@@ -143,6 +154,53 @@ export class DmgPpuScanlineRenderer {
     if (!Number.isInteger(windowLine) || windowLine < 0) {
       throw new RangeError(`Invalid window line: ${windowLine}.`);
     }
+  }
+
+  private prepareSpritePixels(line: number, lcdc: number): PreparedSpritePixelRow[] {
+    if ((lcdc & 0x02) === 0) return [];
+    const spriteHeight = (lcdc & 0x04) !== 0 ? 16 : 8;
+    const selected: SelectedSprite[] = [];
+    for (let index = 0; index < 40 && selected.length < MAX_SPRITES_PER_LINE; index += 1) {
+      const base = OAM_START + index * 4;
+      const y = this.oam.read8(base) - 16;
+      if (line < y || line >= y + spriteHeight) continue;
+      selected.push({
+        index, x: this.oam.read8(base + 1) - 8, y,
+        tile: this.oam.read8(base + 2), flags: this.oam.read8(base + 3),
+      });
+    }
+    selected.sort((a, b) => a.x - b.x || a.index - b.index);
+    return selected.map(sprite => {
+      let row = line - sprite.y;
+      if ((sprite.flags & 0x40) !== 0) row = spriteHeight - 1 - row;
+      let tile = sprite.tile;
+      if (spriteHeight === 16) {
+        tile &= 0xfe;
+        tile += row >>> 3;
+        row &= 7;
+      }
+      const address = 0x8000 + tile * 16 + row * 2;
+      return {
+        x: sprite.x, flags: sprite.flags,
+        low: this.vram.read8(address), high: this.vram.read8(address + 1),
+        palette: this.registers.read8((sprite.flags & 0x10) !== 0 ? R.OBP1 : R.OBP0),
+      };
+    });
+  }
+
+  /** Return the highest-priority opaque sprite shade for one streamed BG pixel. */
+  private spriteShadeAt(x: number, backgroundColorId: number): number | undefined {
+    for (const sprite of this.activeSprites) {
+      const pixel = x - sprite.x;
+      if (pixel < 0 || pixel >= 8) continue;
+      const bit = (sprite.flags & 0x20) !== 0 ? pixel : 7 - pixel;
+      const colorId = (((sprite.high >>> bit) & 1) << 1) | ((sprite.low >>> bit) & 1);
+      if (colorId === 0) continue;
+      // A hidden high-priority opaque sprite still blocks lower-priority sprites.
+      if ((sprite.flags & 0x80) !== 0 && backgroundColorId !== 0) return undefined;
+      return this.mapShade(sprite.palette, colorId);
+    }
+    return undefined;
   }
 
   private renderSprites(line: number, lineOffset: number, lcdc: number): void {
