@@ -55,3 +55,28 @@ button.pressed{filter:brightness(1.35);transform:translateY(2px)}.side-panel{pad
   .workspace.playing .system-buttons{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);gap:8px}
   .workspace.playing .pill-button{padding:6px 10px;font-size:8px}
 }
+
+/* Landscape play layout: left D-pad, right A/B, and reachable system controls. */
+.play-toolbar{display:none}
+@media(orientation:landscape) and (max-height:700px){
+  .app-shell.game-mode{width:100%;height:100dvh;min-height:0;padding:5px 12px;gap:3px}
+  .app-shell.game-mode>.topbar,.app-shell.game-mode>.footer{display:none}
+  .workspace.playing{display:block;height:100%;min-height:0}
+  .workspace.playing .console-panel{position:relative;height:100%;min-height:0;padding:7px;display:flex;justify-content:center;align-items:center}
+  .workspace.playing .side-panel{display:none}
+  .workspace.playing .screen-frame{width:min(42vw,58vh);max-width:58vh;margin:0 auto;padding:7px 7px 5px}
+  .workspace.playing .screen-bezel{padding:5px}
+  .workspace.playing .screen-caption{margin-top:4px;font-size:7px}
+  .workspace.playing .console-controls{position:absolute;inset:0;z-index:3;padding:0;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+  .workspace.playing .dpad,.workspace.playing .action-pad,.workspace.playing .system-buttons,.workspace.playing .play-toolbar{pointer-events:auto}
+  .workspace.playing .dpad{position:absolute;left:3%;top:50%;transform:translateY(-50%);width:clamp(102px,27vh,140px);height:clamp(102px,27vh,140px);grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+  .workspace.playing .dpad button{font-size:clamp(13px,4vh,19px)}
+  .workspace.playing .action-pad{position:absolute;right:5%;top:50%;transform:translateY(-50%) rotate(-24deg);gap:clamp(8px,3vh,20px);margin:0}
+  .workspace.playing .round-button{width:clamp(46px,14vh,68px);height:clamp(46px,14vh,68px);font-size:16px}
+  .workspace.playing .system-buttons{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);gap:8px}
+  .workspace.playing .pill-button{padding:6px 10px;font-size:8px}
+  .workspace.playing .play-toolbar{position:absolute;top:7px;left:50%;transform:translateX(-50%);display:flex;gap:5px}
+  .workspace.playing .play-toolbar button,.workspace.playing .play-toolbar .save-load{padding:5px 8px;border:1px solid #46563d;border-radius:6px;background:#1c281a;color:#d4e2c9;font-size:8px}
+  .workspace.playing .play-toolbar button:disabled{opacity:.4}
+  .workspace.playing #save-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+}
