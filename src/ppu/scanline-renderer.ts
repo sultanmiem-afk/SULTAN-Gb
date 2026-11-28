@@ -4,8 +4,6 @@ import { DmgBackgroundPixelPipeline } from "./background-pipeline";
 
 export const DMG_SCREEN_WIDTH = 160;
 export const DMG_SCREEN_HEIGHT = 144;
-const TILE_DATA_UNSIGNED = 0x8000;
-const TILE_DATA_SIGNED = 0x9000;
 const OAM_START = 0xfe00;
 const MAX_SPRITES_PER_LINE = 10;
 
@@ -44,7 +42,7 @@ export class DmgPpuScanlineRenderer {
    * Render one visible scanline. windowLine is the internal window row
    * counter; callers increment it only on lines where the window is visible.
    */
-  renderScanline(line: number, windowLine = Math.max(0, line - this.registers.read8(R.WY))): void {
+  renderScanline(line: number, windowLine = Math.max(0, line - this.registers.read8(R.WY))): number {
     if (!Number.isInteger(line) || line < 0 || line >= DMG_SCREEN_HEIGHT) {
       throw new RangeError(`Invalid visible scanline: ${line}. Expected 0-143.`);
     }
@@ -64,8 +62,8 @@ export class DmgPpuScanlineRenderer {
       this.framebuffer[lineOffset + x] = this.mapShade(bgp, colorId);
     }
 
-    if ((lcdc & 0x02) === 0) return;
-    this.renderSprites(line, lineOffset, lcdc);
+    if ((lcdc & 0x02) !== 0) this.renderSprites(line, lineOffset, lcdc);
+    return background.dots;
   }
 
   private renderSprites(line: number, lineOffset: number, lcdc: number): void {
