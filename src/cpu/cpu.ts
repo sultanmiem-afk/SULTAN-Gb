@@ -63,14 +63,19 @@ export class DmgCpu {
   }
 
   private pendingInterrupts(): number {
-    return this.bus.read8(0xffff) & this.bus.read8(0xff0f) & 0x1f;
+    const requested = this.options.interruptFlags?.getPendingMask() ?? this.bus.read8(0xff0f);
+    const enabled = this.options.interruptEnable?.getEnabledMask() ?? this.bus.read8(0xffff);
+    return requested & enabled & 0x1f;
   }
 
   private serviceInterrupt(pending: number): number {
     let bit = 0;
-    while ((pending & (1 << bit)) === 0) bit += 1;
-    const flags = this.bus.read8(0xff0f) & ~(1 << bit);
-    this.bus.write8(0xff0f, flags);
+    while (((pending >>> bit) & 1) === 0) bit += 1;
+    if (this.options.interruptFlags) {
+      this.options.interruptFlags.clear(bit as InterruptSource);
+    } else {
+      this.bus.write8(0xff0f, this.bus.read8(0xff0f) & ~(1 << bit));
+    }
     this.ime = false;
     this.imeDelay = 0;
     this.halted = false;
