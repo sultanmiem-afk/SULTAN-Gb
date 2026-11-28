@@ -15,8 +15,9 @@ const TOTAL_LINES = 154;
  * attached at the Mode-3/Mode-0 boundary so visible scanlines are produced
  * by the same PPU clock that controls LCD modes and interrupts.
  *
- * Mode 3 currently uses the 172-dot baseline. FIFO fetch stalls and
- * variable Mode-3 duration remain a later accuracy stage.
+ * Mode 3 uses the 172-dot baseline plus measured BG/window fetch work and
+ * an alignment-based sprite-fetch estimate. Exact per-dot arbitration and
+ * mid-scanline register effects remain accuracy work.
  */
 export class DmgPpuTiming {
   private dotInLine = 0;
