@@ -32,7 +32,7 @@ const RAM_BYTES_BY_CODE: Record<number, number> = {
   0x03: 32 * 1024, 0x04: 128 * 1024, 0x05: 64 * 1024,
 };
 const SAVE_MAGIC = [0x53, 0x47, 0x42, 0x53]; // "SGBS"
-const SAVE_HEADER_BYTES = 9;
+const SAVE_HEADER_BYTES = 10;
 const RTC_SECONDS_PER_DAY = 86_400;
 const RTC_HALT = 0x40;
 const RTC_DAY_CARRY = 0x80;
