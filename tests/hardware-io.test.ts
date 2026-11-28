@@ -16,7 +16,7 @@ describe("DMG hardware I/O wiring", () => {
     const ppu = new DmgPpuRegisters();
     const source = { read8: () => 0x5a };
     const dma = new DmgOamDma(source, new DmgOam());
-    const io = DmgHardwareIo({ fallback, timer, joypad, ppu, dma });
+    const io = createDmgHardwareIo({ fallback, timer, joypad, ppu, dma });
 
     io.write8(0xff40, 0x91);
     expect(io.read8(0xff40)).toBe(0x91);
