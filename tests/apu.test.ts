@@ -81,6 +81,25 @@ describe("DMG APU", () => {
     expect(apu.drainSamples().length).toBe(0);
   });
 
+  it("clears the wave sample buffer on APU power-on", () => {
+    const apu = new DmgApu(fallback(), { sampleRate: 4_194_304 });
+    apu.write8(NR52_ADDRESS, 0x80);
+    apu.write8(0xff30, 0xab);
+    apu.write8(0xff1a, 0x80);
+    apu.write8(0xff1c, 0x20);
+    apu.write8(0xff1d, 0xff);
+    apu.write8(0xff1e, 0x87);
+    apu.tick(2);
+    expect(apu.wave.sample()).toBe(11);
+    apu.write8(NR52_ADDRESS, 0);
+    apu.write8(NR52_ADDRESS, 0x80);
+    apu.write8(0xff1a, 0x80);
+    apu.write8(0xff1c, 0x20);
+    apu.write8(0xff1d, 0xff);
+    apu.write8(0xff1e, 0x87);
+    expect(apu.wave.sample()).toBe(0);
+  });
+
   it("emits silence while powered off", () => {
     const apu = new DmgApu(fallback(), { sampleRate: 4_194_304 });
     apu.tick(2);

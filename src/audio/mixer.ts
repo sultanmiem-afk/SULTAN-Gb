@@ -27,10 +27,9 @@ export class DmgApuMixer {
   mix(nr50: number, nr51: number): StereoSample {
     const ch = [this.channels.pulse1, this.channels.pulse2, this.channels.wave, this.channels.noise];
     const dacs = ch.map(channel => channel.isDacEnabled());
-    if (!dacs.some(Boolean)) {
-      this.reset();
-      return { left: 0, right: 0 };
-    }
+    // With every DAC disconnected the analog mixer is disconnected too.
+    // Its capacitors retain their previous charge until the DACs reconnect.
+    if (!dacs.some(Boolean)) return { left: 0, right: 0 };
     const sources = ch.map((channel, i) => dacs[i] ? 1 - (2 * channel.sample()) / 15 : 0);
     let left = 0;
     let right = 0;

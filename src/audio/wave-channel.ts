@@ -33,6 +33,7 @@ export class DmgWaveChannel implements MemoryMappedDevice {
   private frequency = 0;
   private timer = 0;
   private samplePosition = 0;
+  private sampleBuffer = 0;
   private lastWaveRamReadByte = 0;
   private waveRamAccessWindow = 0;
 
@@ -99,6 +100,10 @@ export class DmgWaveChannel implements MemoryMappedDevice {
         this.timer = this.periodInTCycles();
         this.samplePosition = (this.samplePosition + 1) & 0x1f;
         this.lastWaveRamReadByte = this.samplePosition >>> 1;
+        const waveByte = this.waveRam[this.lastWaveRamReadByte];
+        this.sampleBuffer = (this.samplePosition & 1) === 0
+          ? waveByte >>> 4
+          : waveByte & 0x0f;
         this.waveRamAccessWindow = 2;
       }
     }
@@ -116,14 +121,9 @@ export class DmgWaveChannel implements MemoryMappedDevice {
   sample(): number {
     if (!this.enabled || !this.isDacEnabled()) return 0;
 
-    const waveByte = this.waveRam[this.samplePosition >>> 1];
-    const nibble = (this.samplePosition & 1) === 0
-      ? waveByte >>> 4
-      : waveByte & 0x0f;
     const outputLevel = (this.nr32 >>> 5) & 0x03;
-
     if (outputLevel === 0) return 0;
-    return nibble >>> (outputLevel - 1);
+    return this.sampleBuffer >>> (outputLevel - 1);
   }
 
   isEnabled(): boolean {
@@ -161,6 +161,11 @@ export class DmgWaveChannel implements MemoryMappedDevice {
     const alignedBlockStart = byteIndex & 0x0c;
     const block = this.waveRam.slice(alignedBlockStart, alignedBlockStart + 4);
     this.waveRam.set(block, 0);
+  }
+
+  /** The DMG clears the sample buffer when the APU is switched on. */
+  clearSampleBuffer(): void {
+    this.sampleBuffer = 0;
   }
 
   powerOff(): void {

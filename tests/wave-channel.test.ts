@@ -166,30 +166,57 @@ describe("DMG Wave channel playback", () => {
     expect(wave.sample()).toBe(0);
   });
 
-  it("plays the high nibble then low nibble of each wave RAM byte", () => {
+  it("uses the previous sample buffer at trigger, then fetches sample index one first", () => {
     const wave = new DmgWaveChannel();
     wave.write8(WAVE_RAM_START, 0xab);
     wave.write8(NR30_ADDRESS, 0x80);
     wave.write8(NR32_ADDRESS, 0x20);
     wave.write8(NR33_ADDRESS, 0xff);
     wave.write8(NR34_ADDRESS, 0x87);
-    expect(wave.sample()).toBe(10);
+    expect(wave.sample()).toBe(0); // power-on buffer is initially zero
     expect(wave.getSamplePosition()).toBe(0);
     wave.tick(2);
-    expect(wave.sample()).toBe(11);
+    expect(wave.sample()).toBe(11); // sample #0 is skipped; low nibble is fetched
     expect(wave.getSamplePosition()).toBe(1);
     wave.tick(2);
     expect(wave.getSamplePosition()).toBe(2);
   });
 
+  it("retains the last buffered sample across trigger until the next fetch", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(WAVE_RAM_START, 0xab);
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR32_ADDRESS, 0x20);
+    wave.write8(NR33_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0x87);
+    wave.tick(2);
+    expect(wave.sample()).toBe(11);
+    wave.write8(NR34_ADDRESS, 0x87);
+    expect(wave.sample()).toBe(11);
+  });
+
+  it("clears the sample buffer when explicitly powered on", () => {
+    const wave = new DmgWaveChannel();
+    wave.write8(WAVE_RAM_START, 0xab);
+    wave.write8(NR30_ADDRESS, 0x80);
+    wave.write8(NR32_ADDRESS, 0x20);
+    wave.write8(NR33_ADDRESS, 0xff);
+    wave.write8(NR34_ADDRESS, 0x87);
+    wave.tick(2);
+    expect(wave.sample()).toBe(11);
+    wave.clearSampleBuffer();
+    expect(wave.sample()).toBe(0);
+  });
+
   it("applies all four output-level settings", () => {
     for (const [level, expected] of [[0, 0], [1, 10], [2, 5], [3, 2]] as const) {
       const wave = new DmgWaveChannel();
-      wave.write8(WAVE_RAM_START, 0xa0);
+      wave.write8(WAVE_RAM_START, 0x0a);
       wave.write8(NR30_ADDRESS, 0x80);
       wave.write8(NR32_ADDRESS, level << 5);
       wave.write8(NR33_ADDRESS, 0xff);
       wave.write8(NR34_ADDRESS, 0x87);
+      wave.tick(2);
       expect(wave.sample()).toBe(expected);
     }
   });

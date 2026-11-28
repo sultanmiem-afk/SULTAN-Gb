@@ -128,6 +128,7 @@ export class DmgApu implements MemoryMappedDevice {
       this.frameSequencer.reset(); this.mixer.reset();
       this.samplePhase = 0; this.samples = [];
     } else {
+      this.wave.clearSampleBuffer();
       this.frameSequencer.reset();
     }
   }
