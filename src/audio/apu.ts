@@ -1,9 +1,9 @@
 import type { MemoryMappedDevice } from "../memory/memory-device";
 import type { DmgTimer } from "../memory/timer";
-import { DmgNoiseChannel, NR41_ADDRESS, NR42_ADDRESS, NR43_ADDRESS, NR44_ADDRESS } from "./noise-channel";
-import { DmgPulse1, NR10_ADDRESS, NR11_ADDRESS, NR12_ADDRESS, NR13_ADDRESS, NR14_ADDRESS } from "./pulse1";
-import { DmgPulse2, NR21_ADDRESS, NR22_ADDRESS, NR23_ADDRESS, NR24_ADDRESS } from "./pulse2";
-import { DmgWaveChannel, NR30_ADDRESS, NR31_ADDRESS, NR32_ADDRESS, NR33_ADDRESS, NR34_ADDRESS, WAVE_RAM_END, WAVE_RAM_START } from "./wave-channel";
+import { DmgNoiseChannel, NR41_ADDRESS, NR44_ADDRESS } from "./noise-channel";
+import { DmgPulse1, NR10_ADDRESS, NR14_ADDRESS } from "./pulse1";
+import { DmgPulse2, NR21_ADDRESS, NR24_ADDRESS } from "./pulse2";
+import { DmgWaveChannel, NR30_ADDRESS, NR34_ADDRESS, WAVE_RAM_END, WAVE_RAM_START } from "./wave-channel";
 import { DmgApuFrameSequencer } from "./frame-sequencer";
 
 type DividerFrameSequencerSource = Pick<DmgTimer, "addApuFrameSequencerListener">;
