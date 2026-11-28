@@ -8,6 +8,7 @@ import { createDmgHardwareIo } from "../memory/hardware-io";
 import { DmgMemoryBus } from "../memory/memory-bus";
 import { DmgOam } from "../memory/oam";
 import { DmgOamDma } from "../memory/dma";
+import { DmgSerialPort } from "../memory/serial";
 import { DmgDmaCpuBus } from "../memory/dma-cpu-bus";
 import { DmgTimer } from "../memory/timer";
 import { DmgUnusableMemory } from "../memory/unusable";
@@ -33,6 +34,7 @@ export class DmgEmulator {
   readonly renderer: DmgPpuScanlineRenderer;
   readonly ppu: DmgPpuTiming;
   readonly dma: DmgOamDma;
+  readonly serial: DmgSerialPort;
   readonly memory: DmgMemoryBus;
 
   constructor(rom: Uint8Array, postBoot = true) {
@@ -43,6 +45,7 @@ export class DmgEmulator {
     this.apu = new DmgApu({ read8: () => 0xff, write8: () => {} });
     this.apu.connectTimer(this.timer);
     this.joypad = new DmgJoypad(this.interrupts);
+    this.serial = new DmgSerialPort(this.interrupts);
     this.videoRam = new DmgVideoRam();
     this.oam = new DmgOam();
     this.ppuRegisters = new DmgPpuRegisters();
@@ -61,7 +64,7 @@ export class DmgEmulator {
     const io = createDmgHardwareIo({
       fallback: { read8: () => 0xff, write8: () => {} },
       timer: this.timer, joypad: this.joypad, ppu: this.ppuRegisters,
-      dma: this.dma, audio: this.apu,
+      dma: this.dma, serial: this.serial, audio: this.apu,
     });
     memory = new DmgMemoryBus({
       cartridge: this.cartridge, videoRam: this.videoRam, workRam: new DmgWorkRam(),
@@ -78,6 +81,7 @@ export class DmgEmulator {
         this.timer.tick(tCycles);
         this.apu.tick(tCycles);
         this.dma.tick(tCycles);
+        this.serial.tick(tCycles);
         this.ppu.step(tCycles / 4);
       },
     });
