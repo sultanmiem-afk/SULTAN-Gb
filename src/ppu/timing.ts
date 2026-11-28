@@ -152,19 +152,11 @@ export class DmgPpuTiming {
   private finishMode3(): void {
     const line = this.registers.ly;
     if (line < VISIBLE_LINES && this.renderer) {
-      this.renderer.finishScanline();
-      if (this.isWindowVisibleOnLine(line)) this.windowLine += 1;
+      if (this.renderer.finishScanline()) this.windowLine += 1;
     }
     this.mode3EndDot = TRANSFER_END_DOT;
     this.registers.setMode(0);
     this.updateStatInterruptLine();
-  }
-
-  private isWindowVisibleOnLine(line: number): boolean {
-    const lcdc = this.registers.read8(0xff40);
-    const wy = this.registers.read8(0xff4a);
-    const wx = this.registers.read8(0xff4b);
-    return (lcdc & 0x21) === 0x21 && line >= wy && wx <= 166;
   }
 
   /**
