@@ -19,7 +19,7 @@ for that region. Address classification remains centralized in
 - `DmgOam`: concrete 160-byte OAM device connected through `oam`.
 - `DmgHighRam`: concrete 127-byte HRAM device connected through `highRam`.
 - `DmgInterruptFlags`: IF device at FF0F connected through `interruptFlags`.
-- `DmgInterruptEnable`: IE device at FFFF connected through `interruptEnable`.
+- `DmgInterruptEnable`: IE device at FFFF connected through `interruptEnable`.\n- `DmgIoRegisters`: routes FF00-FF7F except FF0F to mapped register devices or an explicit fallback.
 
 ## Routing
 
@@ -38,7 +38,7 @@ for that region. Address classification remains centralized in
 | FF80-FFFE | HRAM |
 | FFFF | Interrupt Enable (IE) |
 
-The VRAM device can be supplied as `videoRam: new DmgVideoRam()`. It owns
+The I/O router can be supplied as `io: new DmgIoRegisters(mappings, fallback)`. Its mappings must be non-overlapping, remain within FF00-FF7F, and exclude FF0F. Individual register devices are connected in later implementation steps; the fallback behavior is explicitly supplied rather than guessed.\n\nThe VRAM device can be supplied as `videoRam: new DmgVideoRam()`. It owns
 one 8 KiB byte array and receives absolute addresses from the bus. PPU-mode
 access restrictions are not implemented yet.
 
