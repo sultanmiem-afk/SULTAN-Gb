@@ -242,10 +242,12 @@ function playAudio(): void {
   for (let i = 0; i < frames; i += 1) { left[i] = samples[i * 2]; right[i] = samples[i * 2 + 1]; }
   const source = audioContext.createBufferSource();
   source.buffer = buffer;
-  audioGain ??= audioContext.createGain();
+  if (!audioGain) {
+    audioGain = audioContext.createGain();
+    audioGain.connect(audioContext.destination);
+  }
   audioGain.gain.value = settings.audioEnabled ? settings.volume / 100 : 0;
   source.connect(audioGain);
-  audioGain.connect(audioContext.destination);
   source.start();
 }
 
