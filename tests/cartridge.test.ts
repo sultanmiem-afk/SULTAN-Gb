@@ -56,6 +56,30 @@ describe("DMG cartridge", () => {
     expect(restored.read8(0xa123)).toBe(0x5a);
   });
 
+  it("switches MBC3 ROM banks and latches its RTC registers", () => {
+    const cart = new DmgCartridge(makeRom(4, 0x0f));
+    cart.write8(0x2000, 2);
+    expect(cart.read8(0x4000)).toBe(2);
+    cart.write8(0x0000, 0x0a);
+    cart.tickRtc(65);
+    cart.write8(0x6000, 0);
+    cart.write8(0x6000, 1);
+    cart.write8(0x4000, 0x08);
+    expect(cart.read8(0xa000)).toBe(5);
+    cart.write8(0x4000, 0x09);
+    expect(cart.read8(0xa000)).toBe(1);
+  });
+
+  it("supports the ninth MBC5 ROM bank bit", () => {
+    const rom = new Uint8Array(512 * 0x4000);
+    for (let bank = 0; bank < 512; bank += 1) rom.fill((bank >>> 8) & 0xff, bank * 0x4000, (bank + 1) * 0x4000);
+    rom[0x147] = 0x19; rom[0x148] = 0x08; rom[0x149] = 0;
+    const cart = new DmgCartridge(rom);
+    expect(cart.read8(0x4000)).toBe(0);
+    cart.write8(0x3000, 1);
+    expect(cart.read8(0x4000)).toBe(1);
+  });
+
   it("rejects unsupported and truncated cartridge images", () => {
     expect(() => new DmgCartridge(new Uint8Array(0x100))).toThrow(RangeError);
     const bad = makeRom(2, 0x20);
