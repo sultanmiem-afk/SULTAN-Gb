@@ -140,6 +140,65 @@ describe("DMG Pulse 1 channel", () => {
     expect(pulse.isEnabled()).toBe(false);
   });
 
+
+  it("uses an eight-step timer when sweep period is zero but shift is enabled", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x01); // period 0, shift 1
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 100);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    for (let step = 0; step < 7; step += 1) pulse.clockSweep();
+    expect(pulse.getFrequency()).toBe(100);
+    pulse.clockSweep();
+    expect(pulse.getFrequency()).toBe(150);
+  });
+
+  it("does not apply sweep before its configured period expires", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x21); // period 2, shift 1
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 100);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.clockSweep();
+    expect(pulse.getFrequency()).toBe(100);
+    pulse.clockSweep();
+    expect(pulse.getFrequency()).toBe(150);
+  });
+
+  it("performs the second overflow check after applying a sweep", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x11); // period 1, shift 1
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 0x55); // frequency 1365
+    pulse.write8(NR14_ADDRESS, 0x85);
+    expect(pulse.isEnabled()).toBe(true);
+    pulse.clockSweep(); // 1365 + 682 = 2047; next calculation overflows
+    expect(pulse.getFrequency()).toBe(2047);
+    expect(pulse.isEnabled()).toBe(false);
+  });
+
+  it("does not alter frequency when sweep shift is zero", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x10); // period 1, shift 0
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 100);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.clockSweep();
+    expect(pulse.getFrequency()).toBe(100);
+    expect(pulse.isEnabled()).toBe(true);
+  });
+
+  it("updates the frequency register values after a successful sweep", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR10_ADDRESS, 0x11);
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 100);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.clockSweep();
+    expect(pulse.read8(NR13_ADDRESS)).toBe(150);
+    expect(pulse.read8(NR14_ADDRESS) & 0x07).toBe(0);
+  });
+
   it("clocks volume envelope in the selected direction", () => {
     const pulse = new DmgPulse1();
     pulse.write8(NR11_ADDRESS, 0x80);
