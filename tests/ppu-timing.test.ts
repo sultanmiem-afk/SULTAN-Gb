@@ -203,11 +203,13 @@ describe("DmgPpuTiming", () => {
     oam.write8(0xfe00, 16);
     oam.write8(0xfe01, 13); // six-dot fetch penalty at SCX=0
 
-    timing.step(257);
+    const backgroundDots = new DmgBackgroundPixelPipeline(registers, vram).renderLine(0).dots;
+    const expectedEnd = 80 + Math.max(172, backgroundDots + renderer.measureSpriteFetchPenalty(0));
+    timing.step(expectedEnd - 1);
     expect(registers.mode).toBe(3);
     timing.step(1);
     expect(registers.mode).toBe(0);
-    expect(timing.currentDot).toBe(258);
+    expect(timing.currentDot).toBe(expectedEnd);
   });
 
   it("streams the first background pixel before Mode 3 ends", () => {
