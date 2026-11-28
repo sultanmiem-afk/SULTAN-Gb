@@ -22,7 +22,6 @@ const WAVE_RAM_SIZE = 16;
  */
 export class DmgWaveChannel implements MemoryMappedDevice {
   private nr30 = 0;
-  private nr31 = 0;
   private nr32 = 0;
   private nr33 = 0;
   private nr34 = 0;
@@ -64,7 +63,6 @@ export class DmgWaveChannel implements MemoryMappedDevice {
         if (!this.isDacEnabled()) this.enabled = false;
         return;
       case NR31_ADDRESS:
-        this.nr31 = value;
         this.lengthCounter = 256 - value;
         return;
       case NR32_ADDRESS:
