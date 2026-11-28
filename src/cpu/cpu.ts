@@ -1,8 +1,10 @@
 import type { MemoryBus } from "../memory/memory-bus";
 import { CpuFlag, DmgCpuRegisters } from "./registers";
 import { DmgCpuAlu } from "./alu";
+import type { DmgInterruptFlags } from "../memory/interrupt-flags";
+import type { DmgInterruptEnable } from "../memory/interrupt-enable";
 
-export interface DmgCpuOptions { readonly advanceHardware?: (tCycles: number) => void; }
+export interface DmgCpuOptions {\n  readonly advanceHardware?: (tCycles: number) => void;\n  readonly interruptFlags?: Pick<DmgInterruptFlags, "getPendingMask" | "clear">;\n  readonly interruptEnable?: Pick<DmgInterruptEnable, "getEnabledMask">;\n}
 const R8 = ["b", "c", "d", "e", "h", "l", "hl", "a"] as const;
 const RP = ["bc", "de", "hl", "sp"] as const;
 const RP2 = ["bc", "de", "hl", "af"] as const;
@@ -255,5 +257,22 @@ export class DmgCpu {
     this.registers.f = ((xor & 0x10) ? CpuFlag.H : 0) | ((xor & 0x100) ? CpuFlag.C : 0);
     return result;
   }
+  private pendingInterrupts(): number {
+    return (this.options.interruptFlags?.getPendingMask() ?? 0) &
+      (this.options.interruptEnable?.getEnabledMask() ?? 0) & 0x1f;
+  }
+
+  private serviceInterrupt(pending: number): number {
+    let bit = 0;
+    while (((pending >>> bit) & 1) === 0) bit += 1;
+    this.ime = false;
+    this.imeDelay = 0;
+    this.halted = false;
+    this.options.interruptFlags?.clear(bit);
+    this.push16(this.registers.pc);
+    this.registers.pc = 0x40 + bit * 8;
+    return this.finish(20);
+  }
+
   private finish(cycles: number): number { this.cyclesValue += cycles; this.options.advanceHardware?.(cycles); return cycles; }
 }
