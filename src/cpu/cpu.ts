@@ -283,5 +283,12 @@ export class DmgCpu {
     this.registers.f = (halfCarry ? CpuFlag.H : 0) | (carry ? CpuFlag.C : 0);
     return result;
   }
-  private finish(cycles: number): number { this.cyclesValue += cycles; this.options.advanceHardware?.(cycles); return cycles; }
+  private finish(cycles: number): number {
+    this.cyclesValue += cycles;
+    // Advance attached hardware in four-T-cycle machine-cycle quanta.
+    for (let remaining = cycles; remaining > 0; remaining -= 4) {
+      this.options.advanceHardware?.(Math.min(4, remaining));
+    }
+    return cycles;
+  }
 }
