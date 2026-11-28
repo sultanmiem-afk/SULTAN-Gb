@@ -148,6 +148,7 @@ describe("DmgPpuScanlineRenderer", () => {
     setSolidTile(vram, 1, 1);
     setSolidTile(vram, 2, 2);
     setSolidTile(vram, 3, 3);
+    vram.write8(0x9800, 1);
     registers.write8(R.LCDC, 0x93);
     // Same X: OAM entry 0 wins. Its behind-BG flag must still block entry 1.
     for (const [base, tile, flags] of [[0xfe00, 2, 0x80], [0xfe04, 3, 0]]) {
@@ -159,7 +160,7 @@ describe("DmgPpuScanlineRenderer", () => {
     renderer.beginScanline(0, 0);
     let guard = 0;
     while (!renderer.stepScanlineDot() && guard < 1000) guard += 1;
-    expect(renderer.framebuffer[0]).toBe(0);
+    expect(renderer.framebuffer[0]).toBe(1);
     renderer.finishScanline();
   });
 
