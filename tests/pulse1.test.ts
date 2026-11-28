@@ -233,9 +233,11 @@ describe("DMG Pulse 1 channel", () => {
 
   it("clocks volume envelope in the selected direction", () => {
     const pulse = new DmgPulse1();
-    pulse.write8(NR11_ADDRESS, 0x80);
+    pulse.write8(NR11_ADDRESS, 0xc0);
     pulse.write8(NR12_ADDRESS, 0x99); // start 9, increase, period 1
-    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.write8(NR14_ADDRESS, 0x87);
+    pulse.tick(4);
     pulse.clockEnvelope();
     expect(pulse.sample()).toBe(10);
   });
