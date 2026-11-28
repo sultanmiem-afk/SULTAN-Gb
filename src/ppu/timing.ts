@@ -35,7 +35,11 @@ export class DmgPpuTiming {
     }
 
     this.synchronizeLcdState();
-    if (!this.lcdWasEnabled || dots === 0) return;
+    if (!this.lcdWasEnabled) return;
+
+    // STAT enable bits and LYC can be changed by the CPU between PPU steps.
+    this.updateStatInterruptLine();
+    if (dots === 0) return;
 
     let remaining = dots;
     while (remaining > 0) {
