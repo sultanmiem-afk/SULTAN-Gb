@@ -1,0 +1,156 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
+
+:root {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  color: #e4eadb;
+  background: #10150f;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 50% 35%, #263321 0%, #151d13 42%, #10150f 78%);
+}
+
+.app-shell {
+  width: min(100% - 32px, 760px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 28px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 36px;
+}
+
+.topbar, .brand, .footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand { justify-content: flex-start; gap: 13px; }
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #91a77c;
+  border-radius: 11px;
+  color: #c4e0a9;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+h1 { margin: 0; font-size: 17px; letter-spacing: 0.12em; }
+.brand p, .footer, .hardware-tag {
+  margin: 5px 0 0;
+  color: #829078;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.hardware-tag {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #3a4933;
+  border-radius: 6px;
+}
+
+.console-panel {
+  width: min(100%, 520px);
+  margin: auto;
+  padding: 22px;
+  border: 1px solid #46533e;
+  border-radius: 28px;
+  background: linear-gradient(145deg, #b8c0a8, #78836e);
+  box-shadow: 0 24px 70px #0008, inset 0 2px 3px #ffffff80;
+}
+
+.screen-frame {
+  padding: 17px 17px 12px;
+  border-radius: 15px;
+  background: #263024;
+  box-shadow: inset 0 3px 9px #000b;
+}
+
+.screen-bezel {
+  padding: 12px;
+  border-radius: 7px;
+  background: #11190f;
+}
+
+.screen {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 160 / 144;
+  background: #9bbc0f;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.screen-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #263d16;
+  text-align: center;
+  padding: 12px;
+}
+
+.screen-message p {
+  margin: 0;
+  font-size: clamp(9px, 2.5vw, 12px);
+  font-weight: 700;
+}
+
+.screen-message small {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #36551d;
+  box-shadow: 0 0 10px #36551d80;
+}
+
+.screen-caption {
+  margin-top: 10px;
+  color: #9ba58f;
+  text-align: center;
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+
+.footer {
+  color: #66735e;
+  font-size: 9px;
+}
+
+@media (max-width: 480px) {
+  .app-shell { width: min(100% - 24px, 760px); padding: 20px 0; }
+  .console-panel { padding: 14px; border-radius: 22px; }
+  .screen-frame { padding: 12px 12px 10px; }
+  .screen-bezel { padding: 8px; }
+}
