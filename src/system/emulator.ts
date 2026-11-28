@@ -8,7 +8,7 @@ import { createDmgHardwareIo } from "../memory/hardware-io";
 import { DmgMemoryBus } from "../memory/memory-bus";
 import { DmgOam } from "../memory/oam";
 import { DmgOamDma } from "../memory/dma";
-import { DmgSerialPort } from "../memory/serial";
+import { DmgSerialPort, type SerialLink } from "../memory/serial";
 import { DmgBootRom, DmgBootRomControl } from "../boot/boot-rom";
 import { DmgDmaCpuBus } from "../memory/dma-cpu-bus";
 import { DmgTimer } from "../memory/timer";
@@ -40,7 +40,7 @@ export class DmgEmulator {
   readonly bootRomControl: DmgBootRomControl | undefined;
   readonly memory: DmgMemoryBus;
 
-  constructor(rom: Uint8Array, postBoot = true, bootRomImage?: Uint8Array) {
+  constructor(rom: Uint8Array, postBoot = true, bootRomImage?: Uint8Array, serialLink?: SerialLink) {
     this.cartridge = new DmgCartridge(rom);
     this.bootRom = bootRomImage ? new DmgBootRom(bootRomImage, this.cartridge) : undefined;
     this.bootRomControl = this.bootRom ? new DmgBootRomControl(this.bootRom) : undefined;
@@ -50,7 +50,7 @@ export class DmgEmulator {
     this.apu = new DmgApu({ read8: () => 0xff, write8: () => {} });
     this.apu.connectTimer(this.timer);
     this.joypad = new DmgJoypad(this.interrupts);
-    this.serial = new DmgSerialPort(this.interrupts);
+    this.serial = new DmgSerialPort(this.interrupts, serialLink);
     this.videoRam = new DmgVideoRam();
     this.oam = new DmgOam();
     this.ppuRegisters = new DmgPpuRegisters();
