@@ -58,11 +58,13 @@ describe("DmgPpuTiming", () => {
 
     const backgroundDots = new DmgBackgroundPixelPipeline(registers, vram).renderLine(0).dots;
     const transferEnd = 80 + Math.max(172, backgroundDots);
-    timing.step(87);
+    timing.step(91);
+    expect(renderer.backgroundColorIds[0]).toBe(0);
+    timing.step(1);
     expect(renderer.backgroundColorIds[0]).toBe(2);
     expect(renderer.framebuffer[0]).toBe(2);
     expect(registers.mode).toBe(3);
-    timing.step(transferEnd - 87);
+    timing.step(transferEnd - 92);
     expect(registers.mode).toBe(0);
   });
 
@@ -143,12 +145,12 @@ describe("DmgPpuTiming", () => {
     vram.write8(0x8010, 0x00);
     vram.write8(0x8011, 0xff);
 
-    timing.step(86);
+    timing.step(91);
     expect(renderer.backgroundColorIds[0]).toBe(0);
     timing.step(1);
     expect(renderer.backgroundColorIds[0]).toBe(2);
     expect(registers.mode).toBe(3);
-    timing.step(165);
+    timing.step(160);
     expect(registers.mode).toBe(0);
   });
 
