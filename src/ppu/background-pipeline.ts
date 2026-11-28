@@ -78,19 +78,28 @@ export class DmgBackgroundPixelPipeline {
 
   /** Advance one PPU dot and return a pixel only when the output stage emits it. */
   stepDot(): DmgBackgroundPixel | undefined {
-    if (!this.active) return undefined;
+    const packed = this.stepDotPacked();
+    return packed < 0 ? undefined : { x: packed >>> 2, colorId: packed & 3 };
+  }
+
+  /**
+   * Allocation-free output for the real-time renderer.
+   * Returns -1 when no pixel is emitted, otherwise (screenX << 2) | colorId.
+   */
+  stepDotPacked(): number {
+    if (!this.active) return -1;
     this.dotCount += 1;
 
     if (!this.bgEnabled) {
       if (this.startupDelay > 0) {
         this.startupDelay -= 1;
-        return undefined;
+        return -1;
       }
-      const pixel = { x: this.screenX, colorId: 0 };
-      this.output[this.screenX] = 0;
+      const x = this.screenX;
+      this.output[x] = 0;
       this.screenX += 1;
       if (this.screenX === DMG_VISIBLE_WIDTH) this.active = false;
-      return pixel;
+      return x << 2;
     }
 
     if (this.windowEnabled && !this.windowStarted && this.screenX >= this.windowStart) {
@@ -119,11 +128,11 @@ export class DmgBackgroundPixelPipeline {
       return undefined;
     }
 
-    const pixel = { x: this.screenX, colorId };
-    this.output[this.screenX] = colorId;
+    const x = this.screenX;
+    this.output[x] = colorId;
     this.screenX += 1;
     if (this.screenX === DMG_VISIBLE_WIDTH) this.active = false;
-    return pixel;
+    return (x << 2) | colorId;
   }
 
   /** Hold BG fetch/output for one sprite-fetch stall dot. */
