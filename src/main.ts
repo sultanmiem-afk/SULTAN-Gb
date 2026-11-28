@@ -13,7 +13,10 @@ app.innerHTML = `
         <span class="brand-mark">360</span>
         <div><h1>360Boy</h1><p>GAME BOY DMG EMULATOR</p></div>
       </div>
-      <span class="hardware-tag">DMG · 8-BIT</span>
+      <div class="topbar-actions">
+        <span class="hardware-tag">DMG · 8-BIT</span>
+        <button class="settings-open" id="settings-open" type="button" aria-label="الإعدادات">⚙</button>
+      </div>
     </header>
 
     <section class="library-view" id="library-view">
@@ -64,6 +67,7 @@ app.innerHTML = `
             <button id="pause-button" disabled>PAUSE</button>
             <button id="reset-button" disabled>RESET</button>
             <button id="save-button" disabled>SAVE</button>
+            <button id="game-settings-open" type="button">SETTINGS</button>
             <label for="save-input" class="save-load">LOAD</label>
             <input id="save-input" type="file" accept=".sav,application/octet-stream" />
           </div>
@@ -94,6 +98,31 @@ app.innerHTML = `
     </section>
 
     <footer class="footer"><span>360Boy</span><span>DMG HARDWARE TARGET</span></footer>
+    <div class="settings-overlay" id="settings-overlay" hidden>
+      <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="settings-heading">
+          <div><span class="eyebrow">360BOY CONFIGURATION</span><h2 id="settings-title">الإعدادات</h2></div>
+          <button id="settings-close" class="settings-close" type="button" aria-label="إغلاق">×</button>
+        </div>
+        <div class="settings-section">
+          <h3>الصوت</h3>
+          <label class="setting-row"><span>تشغيل الصوت</span><input id="setting-audio" type="checkbox" checked></label>
+          <label class="setting-range"><span>مستوى الصوت <output id="volume-value">70%</output></span><input id="setting-volume" type="range" min="0" max="100" value="70"></label>
+        </div>
+        <div class="settings-section">
+          <h3>الأداء والشاشة</h3>
+          <label class="setting-row"><span>عرض FPS</span><input id="setting-fps" type="checkbox"></label>
+          <label class="setting-row"><span>فلتر ألوان Game Boy</span><input id="setting-filter" type="checkbox" checked></label>
+        </div>
+        <div class="settings-section">
+          <h3>التحكم</h3>
+          <label class="setting-range"><span>شفافية أزرار التحكم <output id="opacity-value">85%</output></span><input id="setting-opacity" type="range" min="35" max="100" value="85"></label>
+        </div>
+        <p class="settings-note">يتم حفظ الإعدادات تلقائيًا على هذا الجهاز.</p>
+        <button id="settings-done" class="settings-done" type="button">تم</button>
+      </section>
+    </div>
+    <div class="fps-counter" id="fps-counter" hidden>FPS --</div>
   </main>
 `;
 
@@ -121,6 +150,16 @@ let running = false;
 let previousTime = 0;
 let cycleBudget = 0;
 let audioContext: AudioContext | null = null;
+let audioGain: GainNode | null = null;
+type EmulatorSettings = { audioEnabled: boolean; volume: number; showFps: boolean; colorFilter: boolean; controlsOpacity: number };
+const defaultSettings: EmulatorSettings = { audioEnabled: true, volume: 70, showFps: false, colorFilter: true, controlsOpacity: 85 };
+function loadSettings(): EmulatorSettings {
+  try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem("360boy-settings") || "{}") }; }
+  catch { return { ...defaultSettings }; }
+}
+let settings = loadSettings();
+let fpsFrames = 0;
+let fpsStartedAt = 0;
 let rtcPreviousTime = 0;
 let activeSaveKey: string | null = null;
 let autosaveFrame = 0;
@@ -182,7 +221,7 @@ function drawFrame(): void {
   if (!machine) return;
   const pixels = machine.renderer.framebuffer;
   for (let i = 0; i < pixels.length; i += 1) {
-    const color = colors[pixels[i] & 3];
+    const color = colors[settings.colorFilter ? (pixels[i] & 3) : (3 - (pixels[i] & 3))];
     const offset = i * 4;
     image.data[offset] = color[0];
     image.data[offset + 1] = color[1];
@@ -203,7 +242,10 @@ function playAudio(): void {
   for (let i = 0; i < frames; i += 1) { left[i] = samples[i * 2]; right[i] = samples[i * 2 + 1]; }
   const source = audioContext.createBufferSource();
   source.buffer = buffer;
-  source.connect(audioContext.destination);
+  audioGain ??= audioContext.createGain();
+  audioGain.gain.value = settings.audioEnabled ? settings.volume / 100 : 0;
+  source.connect(audioGain);
+  audioGain.connect(audioContext.destination);
   source.start();
 }
 
@@ -216,6 +258,14 @@ function updateStats(): void {
 
 function frame(time: number): void {
   requestAnimationFrame(frame);
+  if (settings.showFps) {
+    fpsFrames += 1;
+    if (!fpsStartedAt) fpsStartedAt = time;
+    if (time - fpsStartedAt >= 1000) {
+      document.querySelector("#fps-counter")!.textContent = "FPS " + Math.round(fpsFrames * 1000 / (time - fpsStartedAt));
+      fpsFrames = 0; fpsStartedAt = time;
+    }
+  }
   if (!machine) { previousTime = time; rtcPreviousTime = time; return; }
   if (rtcPreviousTime === 0) rtcPreviousTime = time;
   const rtcSeconds = Math.floor((time - rtcPreviousTime) / 1000);
@@ -256,6 +306,41 @@ function frame(time: number): void {
   }
 }
 requestAnimationFrame(frame);
+
+const settingsOverlay = document.querySelector<HTMLDivElement>("#settings-overlay")!;
+const fpsCounter = document.querySelector<HTMLDivElement>("#fps-counter")!;
+const audioToggle = document.querySelector<HTMLInputElement>("#setting-audio")!;
+const volumeInput = document.querySelector<HTMLInputElement>("#setting-volume")!;
+const fpsToggle = document.querySelector<HTMLInputElement>("#setting-fps")!;
+const filterToggle = document.querySelector<HTMLInputElement>("#setting-filter")!;
+const opacityInput = document.querySelector<HTMLInputElement>("#setting-opacity")!;
+function applySettings(): void {
+  localStorage.setItem("360boy-settings", JSON.stringify(settings));
+  if (audioGain) audioGain.gain.value = settings.audioEnabled ? settings.volume / 100 : 0;
+  fpsCounter.hidden = !settings.showFps;
+  document.documentElement.style.setProperty("--control-opacity", String(settings.controlsOpacity / 100));
+  audioToggle.checked = settings.audioEnabled;
+  volumeInput.value = String(settings.volume);
+  document.querySelector("#volume-value")!.textContent = settings.volume + "%";
+  fpsToggle.checked = settings.showFps;
+  filterToggle.checked = settings.colorFilter;
+  opacityInput.value = String(settings.controlsOpacity);
+  document.querySelector("#opacity-value")!.textContent = settings.controlsOpacity + "%";
+  if (machine) drawFrame();
+}
+function openSettings(): void { settingsOverlay.hidden = false; }
+function closeSettings(): void { settingsOverlay.hidden = true; }
+document.querySelector("#settings-open")!.addEventListener("click", openSettings);
+document.querySelector("#game-settings-open")!.addEventListener("click", openSettings);
+document.querySelector("#settings-close")!.addEventListener("click", closeSettings);
+document.querySelector("#settings-done")!.addEventListener("click", closeSettings);
+settingsOverlay.addEventListener("click", event => { if (event.target === settingsOverlay) closeSettings(); });
+audioToggle.addEventListener("change", () => { settings.audioEnabled = audioToggle.checked; applySettings(); });
+volumeInput.addEventListener("input", () => { settings.volume = Number(volumeInput.value); applySettings(); });
+fpsToggle.addEventListener("change", () => { settings.showFps = fpsToggle.checked; fpsFrames = 0; fpsStartedAt = 0; applySettings(); });
+filterToggle.addEventListener("change", () => { settings.colorFilter = filterToggle.checked; applySettings(); });
+opacityInput.addEventListener("input", () => { settings.controlsOpacity = Number(opacityInput.value); applySettings(); });
+applySettings();
 
 bootRomInput.addEventListener("change", async () => {
   const file = bootRomInput.files?.[0];
