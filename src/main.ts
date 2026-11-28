@@ -243,7 +243,7 @@ input.addEventListener("change", async () => {
     libraryView.hidden = true;
     workspace.classList.add("playing");
     document.querySelector("#app-shell")!.classList.add("game-mode");
-    try { await screen.orientation?.lock("landscape"); } catch {}
+    try { await (screen.orientation as ScreenOrientation & { lock?: (value:string)=>Promise<void> }).lock?.("landscape"); } catch {}
     pauseButton.disabled = false;
     resetButton.disabled = false;
     saveButton.disabled = false;
@@ -272,7 +272,6 @@ const libraryStatus = document.querySelector<HTMLElement>("#library-status")!;
 type DirEntry = { name: string; kind: string; getFile(): Promise<File>; values(): AsyncIterableIterator<DirEntry> };
 type DirHandle = { name: string; values(): AsyncIterableIterator<DirEntry>; queryPermission(o:{mode:string}):Promise<string>; requestPermission(o:{mode:string}):Promise<string> };
 type DirPickerWindow = Window & { showDirectoryPicker?: () => Promise<DirHandle> };
-let chosenDirectory: DirHandle | null = null;
 const releaseDates: Record<string,string> = {
   "SUPER MARIO LAND":"1989-04-21","TETRIS":"1989-06-14","DR. MARIO":"1990-07-27",
   "THE LEGEND OF ZELDA":"1993-06-06","KIRBY'S DREAM LAND":"1992-04-27",
@@ -328,7 +327,7 @@ async function chooseGamesFolder(): Promise<void> {
     try {
       const handle=await picker();
       if(await handle.requestPermission({mode:"read"})!=="granted"){libraryStatus.textContent="إذن قراءة المجلد غير متاح.";return;}
-      chosenDirectory=handle; await saveFolderHandle(handle); await scanFolder(handle);
+      await saveFolderHandle(handle); await scanFolder(handle);
     } catch(error) { if((error as DOMException).name!=="AbortError") libraryStatus.textContent="تعذر فتح المجلد: "+String(error); }
   } else folderInput.click();
 }
@@ -341,7 +340,7 @@ folderInput.addEventListener("change",()=>{
 try {
   const db=await new Promise<IDBDatabase>((resolve,reject)=>{const q=indexedDB.open("360boy-library",1);q.onupgradeneeded=()=>q.result.createObjectStore("settings");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
   const handle=await new Promise<DirHandle|undefined>((resolve,reject)=>{const q=db.transaction("settings").objectStore("settings").get("games-folder");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);}); db.close();
-  if(handle&&await handle.queryPermission({mode:"read"})==="granted"){chosenDirectory=handle;await scanFolder(handle);}
+  if(handle&&await handle.queryPermission({mode:"read"})==="granted"){await scanFolder(handle);}
 } catch { /* browsers without persistent folder permissions use the folder picker fallback */ }
 
 saveButton.addEventListener("click", () => {
