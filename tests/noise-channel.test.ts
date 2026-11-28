@@ -221,6 +221,18 @@ describe("DMG Noise channel envelope, DAC, and length", () => {
     expect(noise.isEnabled()).toBe(true);
   });
 
+
+  it("stops envelope updates after reaching the volume boundary", () => {
+    const noise = new DmgNoiseChannel();
+    noise.write8(NR42_ADDRESS, 0x19); // volume 1, increase, period 1
+    noise.write8(NR44_ADDRESS, 0x80);
+    for (let i = 0; i < 20; i += 1) noise.clockEnvelope();
+    expect(noise.getEnvelopeVolume()).toBe(15);
+    noise.write8(NR42_ADDRESS, 0x11); // change period only; no restart
+    for (let i = 0; i < 20; i += 1) noise.clockEnvelope();
+    expect(noise.getEnvelopeVolume()).toBe(15);
+  });
+
   it("disables the channel when the DAC is disabled", () => {
     const noise = makeNoise();
     noise.write8(NR42_ADDRESS, 0x07);
