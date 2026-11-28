@@ -6,7 +6,7 @@ function makeRom(banks: number, type: number, ramCode = 0): Uint8Array {
   for (let bank = 0; bank < banks; bank += 1) rom.fill(bank & 0xff, bank * 0x4000, (bank + 1) * 0x4000);
   rom[0x134] = 0x54; rom[0x135] = 0x45; rom[0x136] = 0x53; rom[0x137] = 0x54;
   rom[0x147] = type;
-  rom[0x148] = ({2:1,4:1,8:2,16:3,32:4,64:5,128:6,256:7,512:8} as Record<number,number>)[banks] ?? 0;
+  rom[0x148] = ({2:0,4:1,8:2,16:3,32:4,64:5,128:6,256:7,512:8} as Record<number,number>)[banks] ?? 0;
   rom[0x149] = ramCode;
   return rom;
 }
