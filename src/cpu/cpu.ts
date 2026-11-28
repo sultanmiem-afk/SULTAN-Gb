@@ -11,8 +11,6 @@ export interface DmgCpuOptions {
 }
 const R8 = ["b", "c", "d", "e", "h", "l", "hl", "a"] as const;
 const RP = ["bc", "de", "hl", "sp"] as const;
-const RP2 = ["bc", "de", "hl", "af"] as const;
-const CONDITIONS = ["nz", "z", "nc", "c"] as const;
 
 /**
  * LR35902 execution core. step() returns T-cycles and advances attached
