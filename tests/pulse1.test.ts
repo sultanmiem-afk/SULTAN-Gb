@@ -64,9 +64,12 @@ describe("DMG Pulse 1 channel", () => {
 
   it("loads the envelope volume on trigger", () => {
     const pulse = new DmgPulse1();
-    pulse.write8(NR11_ADDRESS, 0x80);
+    pulse.write8(NR11_ADDRESS, 0xc0);
     pulse.write8(NR12_ADDRESS, 0xa0);
-    pulse.write8(NR14_ADDRESS, 0x80);
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.write8(NR14_ADDRESS, 0x87);
+    expect(pulse.sample()).toBe(0);
+    pulse.tick(4);
     expect(pulse.sample()).toBe(10);
   });
 
@@ -76,9 +79,38 @@ describe("DMG Pulse 1 channel", () => {
     pulse.write8(NR12_ADDRESS, 0xf0);
     pulse.write8(NR13_ADDRESS, 0xff);
     pulse.write8(NR14_ADDRESS, 0x87); // frequency 2047, period 4 T-cycles
-    expect(pulse.sample()).toBe(15);
+    expect(pulse.sample()).toBe(0); // First post-power-on duty step is muted.
     pulse.tick(4);
     expect(pulse.sample()).toBe(0);
+  });
+
+
+  it("does not advance the duty clock before the first trigger", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0xc0);
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.tick(100);
+    pulse.write8(NR14_ADDRESS, 0x87);
+    expect(pulse.sample()).toBe(0);
+    pulse.tick(4);
+    expect(pulse.sample()).toBe(15);
+  });
+
+  it("preserves duty position across retriggers while restarting its timer", () => {
+    const pulse = new DmgPulse1();
+    pulse.write8(NR11_ADDRESS, 0x40);
+    pulse.write8(NR12_ADDRESS, 0xf0);
+    pulse.write8(NR13_ADDRESS, 0xff);
+    pulse.write8(NR14_ADDRESS, 0x87);
+    pulse.tick(4 * 7);
+    expect(pulse.sample()).toBe(15);
+    pulse.write8(NR14_ADDRESS, 0x80);
+    expect(pulse.sample()).toBe(15);
+    pulse.tick(3);
+    expect(pulse.sample()).toBe(15);
+    pulse.tick(1);
+    expect(pulse.sample()).toBe(15);
   });
 
   it("decrements and expires an enabled length counter", () => {
