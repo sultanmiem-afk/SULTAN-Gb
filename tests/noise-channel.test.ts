@@ -58,7 +58,7 @@ describe("DMG Noise channel timer and LFSR", () => {
   it("applies the clock shift to the divisor period", () => {
     const noise = new DmgNoiseChannel();
     noise.write8(NR43_ADDRESS, 0x31);
-    expect(noise.getTimerPeriod()).toBe(32);
+    expect(noise.getTimerPeriod()).toBe(128);
     noise.write8(NR43_ADDRESS, 0xf7);
     expect(noise.getTimerPeriod()).toBe(112 * 32768);
   });
@@ -123,7 +123,7 @@ describe("DMG Noise channel envelope, DAC, and length", () => {
     noise.write8(NR44_ADDRESS, 0x80);
     expect(noise.getEnvelopeVolume()).toBe(10);
     expect(noise.sample()).toBe(0);
-    noise.tick(8);
+    noise.tick(8 * 15);
     expect(noise.getLfsr() & 1).toBe(0);
     expect(noise.sample()).toBe(10);
   });
