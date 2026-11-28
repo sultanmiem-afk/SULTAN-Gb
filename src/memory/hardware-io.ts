@@ -4,6 +4,7 @@ import { DmgTimer } from "./timer";
 import { DmgJoypad } from "../input/joypad";
 import { DmgPpuRegisters } from "../ppu/registers";
 import { DmgOamDma } from "./dma";
+import { DmgSerialPort } from "./serial";
 
 export interface DmgHardwareIoDevices {
   readonly fallback: MemoryMappedDevice;
@@ -11,6 +12,7 @@ export interface DmgHardwareIoDevices {
   readonly joypad: DmgJoypad;
   readonly ppu: DmgPpuRegisters;
   readonly dma: DmgOamDma;
+  readonly serial?: DmgSerialPort;
   readonly audio?: MemoryMappedDevice;
 }
 
@@ -18,6 +20,7 @@ export interface DmgHardwareIoDevices {
 export function createDmgHardwareIo(devices: DmgHardwareIoDevices): DmgIoRegisters {
   return new DmgIoRegisters([
     { start: 0xff00, end: 0xff00, device: devices.joypad },
+    ...(devices.serial ? [{ start: 0xff01, end: 0xff02, device: devices.serial }] : []),
     { start: 0xff04, end: 0xff07, device: devices.timer },
     { start: 0xff40, end: 0xff45, device: devices.ppu },
     { start: 0xff46, end: 0xff46, device: devices.dma },
