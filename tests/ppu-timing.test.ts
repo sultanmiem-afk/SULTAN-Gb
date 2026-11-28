@@ -113,6 +113,60 @@ describe("DmgPpuTiming", () => {
     expect(timing.currentDot).toBe(transferEnd);
   });
 
+  it("streams sprite composition with the background pixel output", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const vram = new DmgVideoRam();
+    const oam = new DmgOam();
+    const renderer = new DmgPpuScanlineRenderer(registers, vram, oam);
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+    registers.write8(R.LCDC, 0x93);
+    registers.write8(R.BGP, 0xe4);
+    registers.write8(R.OBP0, 0xe4);
+    vram.write8(0x9800, 1);
+    for (let row = 0; row < 8; row += 1) {
+      vram.write8(0x8010 + row * 2, 0xff);
+      vram.write8(0x8011 + row * 2, 0x00);
+      vram.write8(0x8020 + row * 2, 0x00);
+      vram.write8(0x8021 + row * 2, 0xff);
+    }
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 8);
+    oam.write8(0xfe02, 2);
+
+    timing.step(92);
+    expect(renderer.backgroundColorIds[0]).toBe(1);
+    expect(renderer.framebuffer[0]).toBe(2);
+    expect(registers.mode).toBe(3);
+  });
+
+  it("keeps a behind-background sprite hidden during streamed output", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const vram = new DmgVideoRam();
+    const oam = new DmgOam();
+    const renderer = new DmgPpuScanlineRenderer(registers, vram, oam);
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+    registers.write8(R.LCDC, 0x93);
+    registers.write8(R.BGP, 0xe4);
+    registers.write8(R.OBP0, 0xe4);
+    vram.write8(0x9800, 1);
+    for (let row = 0; row < 8; row += 1) {
+      vram.write8(0x8010 + row * 2, 0xff);
+      vram.write8(0x8011 + row * 2, 0x00);
+      vram.write8(0x8020 + row * 2, 0x00);
+      vram.write8(0x8021 + row * 2, 0xff);
+    }
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 8);
+    oam.write8(0xfe02, 2);
+    oam.write8(0xfe03, 0x80);
+
+    timing.step(92);
+    expect(renderer.backgroundColorIds[0]).toBe(1);
+    expect(renderer.framebuffer[0]).toBe(1);
+  });
+
   it("extends Mode 3 by the estimated sprite fetch penalty", () => {
     const registers = new DmgPpuRegisters();
     const interrupts = new DmgInterruptFlags();
