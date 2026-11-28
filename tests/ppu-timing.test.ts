@@ -111,6 +111,7 @@ describe("DmgPpuTiming", () => {
     expect(ppu.registers.mode).toBe(2);
     expect(ppu.timing.currentDot).toBe(0);
     expect(ppu.interrupts.isRequested(InterruptSource.VBlank)).toBe(true);
+    expect(ppu.timing.frame).toBe(1);
   });
 
   it("requests STAT on a rising edge and does not repeat while held high", () => {
