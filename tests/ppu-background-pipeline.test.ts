@@ -56,6 +56,36 @@ describe("DmgBackgroundPixelPipeline", () => {
     expect(result.colorIds[0]).toBe(3);
   });
 
+  it("clips a window beginning before screen X zero", () => {
+    const { registers, vram, pipeline } = setup();
+    registers.write8(R.LCDC, 0xb1);
+    registers.write8(R.WY, 0);
+    registers.write8(R.WX, 0);
+    setSolidTile(vram, 1, 1);
+    vram.write8(0x9800, 1);
+    const result = pipeline.renderLine(0, 0);
+    expect(result.colorIds[0]).toBe(1);
+  });
+
+  it("draws the final window pixel when WX is 166 and disables it at WX 167", () => {
+    const { registers, vram, pipeline } = setup();
+    registers.write8(R.LCDC, 0xb1);
+    registers.write8(R.WY, 0);
+    setSolidTile(vram, 1, 1);
+    setSolidTile(vram, 2, 3);
+    vram.write8(0x9800, 1);
+    vram.write8(0x9c00, 2);
+
+    registers.write8(R.WX, 166);
+    const edge = pipeline.renderLine(0, 0);
+    expect(edge.colorIds[158]).toBe(1);
+    expect(edge.colorIds[159]).toBe(3);
+
+    registers.write8(R.WX, 167);
+    const offscreen = pipeline.renderLine(0, 0);
+    expect([...offscreen.colorIds]).toEqual(Array(160).fill(1));
+  });
+
   it("keeps the background blank when LCDC disables BG/window", () => {
     const { registers, pipeline } = setup();
     registers.write8(R.LCDC, 0x90);
