@@ -217,16 +217,30 @@ function setStatus(value: string): void { status.textContent = value; }
 function createMachine(rom: Uint8Array): DmgEmulator {
   return bootRomImage ? new DmgEmulator(rom, false, bootRomImage) : new DmgEmulator(rom, true);
 }
+const rgbaPalette = new Uint8Array(4 * 4);
+function updateRgbaPalette(): void {
+  for (let shade = 0; shade < 4; shade += 1) {
+    const color = colors[settings.colorFilter ? 3 - shade : shade];
+    const offset = shade * 4;
+    rgbaPalette[offset] = color[0];
+    rgbaPalette[offset + 1] = color[1];
+    rgbaPalette[offset + 2] = color[2];
+    rgbaPalette[offset + 3] = 255;
+  }
+}
+updateRgbaPalette();
+let lastDrawnPpuFrame = -1;
 function drawFrame(): void {
   if (!machine) return;
   const pixels = machine.renderer.framebuffer;
-  for (let i = 0; i < pixels.length; i += 1) {
-    const color = colors[settings.colorFilter ? (3 - (pixels[i] & 3)) : (pixels[i] & 3)];
-    const offset = i * 4;
-    image.data[offset] = color[0];
-    image.data[offset + 1] = color[1];
-    image.data[offset + 2] = color[2];
-    image.data[offset + 3] = 255;
+  const palette = rgbaPalette;
+  const target = image.data;
+  for (let i = 0, offset = 0; i < pixels.length; i += 1, offset += 4) {
+    const colorOffset = (pixels[i] & 3) * 4;
+    target[offset] = palette[colorOffset];
+    target[offset + 1] = palette[colorOffset + 1];
+    target[offset + 2] = palette[colorOffset + 2];
+    target[offset + 3] = 255;
   }
   context.putImageData(image, 0, 0);
 }
@@ -294,9 +308,14 @@ function frame(time: number): void {
       cycleBudget -= cycles;
       spent += cycles;
     }
-    drawFrame();
+    // The emulator produces ~59.7 frames/sec; avoid converting and uploading
+    // the same 160x144 framebuffer on every display refresh between PPU frames.
+    if (machine.ppu.frame !== lastDrawnPpuFrame) {
+      drawFrame();
+      lastDrawnPpuFrame = machine.ppu.frame;
+      updateStats();
+    }
     playAudio();
-    updateStats();
     if (machine.cartridge.header.battery && machine.ppu.frame - autosaveFrame >= 120) {
       autosaveFrame = machine.ppu.frame;
       void persistBatterySave();
@@ -328,6 +347,7 @@ function applySettings(): void {
   filterToggle.checked = settings.colorFilter;
   opacityInput.value = String(settings.controlsOpacity);
   document.querySelector("#opacity-value")!.textContent = settings.controlsOpacity + "%";
+  updateRgbaPalette();
   if (machine) drawFrame();
 }
 function openSettings(): void { settingsOverlay.hidden = false; }
@@ -377,6 +397,7 @@ input.addEventListener("change", async () => {
     void persistBatterySave();
     loadedRom = bytes;
     machine = createMachine(bytes);
+    lastDrawnPpuFrame = -1;
     machine.renderer.clear(0);
     running = false;
     activeSaveKey = file.name.toLowerCase() + "|" + machine.cartridge.header.title.toUpperCase();
