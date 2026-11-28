@@ -9,11 +9,11 @@ export class DmgSerialCable {
   private right: DmgSerialPort | null = null;
 
   readonly endpointA: SerialLink = {
-    exchangeBit: outgoing => this.exchange(this.left, this.right, outgoing),
+    exchangeBit: outgoing => this.exchange(this.right, outgoing),
   };
 
   readonly endpointB: SerialLink = {
-    exchangeBit: outgoing => this.exchange(this.right, this.left, outgoing),
+    exchangeBit: outgoing => this.exchange(this.left, outgoing),
   };
 
   attach(left: DmgSerialPort, right: DmgSerialPort): void {
@@ -27,12 +27,8 @@ export class DmgSerialCable {
     this.right = null;
   }
 
-  private exchange(
-    driver: DmgSerialPort | null,
-    peer: DmgSerialPort | null,
-    outgoing: number,
-  ): number {
-    if (!driver || !peer) return 1;
+  private exchange(peer: DmgSerialPort | null, outgoing: number): number {
+    if (!peer) return 1;
     const incoming = peer.peekOutputBit();
     peer.clockExternalBit(outgoing);
     return incoming;
