@@ -311,17 +311,22 @@ function frame(time: number): void {
   // monopolize the UI thread and make controls/audio appear frozen.
   cycleBudget = Math.min(140448, cycleBudget + elapsed * 4194304 / 1000);
   let spent = 0;
+  let instructionCount = 0;
   const sliceStartedAt = performance.now();
-  // Yield to the browser regularly so catch-up work cannot monopolize the UI.
-  const sliceBudgetMs = Math.max(3, Math.min(8, elapsed * 0.65));
+  // Leave time for input/rendering, but do not cap emulation to an 8 ms
+  // slice: that can force permanent slow motion on phones needing longer
+  // to execute one DMG frame. Poll the clock every 64 instructions to avoid
+  // paying a performance.now() call for every opcode.
+  const sliceBudgetMs = Math.max(4, Math.min(14, elapsed * 0.9));
   const emulationStartedAt = settings.showFps ? sliceStartedAt : 0;
   try {
     while (
       cycleBudget >= 4 &&
       spent < 70224 &&
-      performance.now() - sliceStartedAt < sliceBudgetMs
+      ((instructionCount & 63) !== 0 || performance.now() - sliceStartedAt < sliceBudgetMs)
     ) {
       const cycles = machine.stepInstruction();
+      instructionCount += 1;
       if (cycles === 0) {
         // STOP suspends the DMG oscillator. Avoid a zero-cycle animation-loop
         // spin; a joypad edge will wake the CPU on a later frame.

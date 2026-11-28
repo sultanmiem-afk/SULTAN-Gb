@@ -107,6 +107,32 @@ describe("DMG APU", () => {
     expect(Array.from(splitSamples)).toEqual(Array.from(wholeSamples));
   });
 
+
+  it("keeps channel and sample state identical for batched and single-cycle APU ticks", () => {
+    const batched = new DmgApu(fallback(), { sampleRate: 44_100 });
+    const stepped = new DmgApu(fallback(), { sampleRate: 44_100 });
+    const configure = (apu: DmgApu) => {
+      apu.write8(NR52_ADDRESS, 0x80);
+      apu.write8(NR50_ADDRESS, 0x77);
+      apu.write8(NR51_ADDRESS, 0xff);
+      apu.write8(0xff11, 0x80); apu.write8(0xff12, 0xf3);
+      apu.write8(0xff13, 0x80); apu.write8(0xff14, 0x87);
+      apu.write8(0xff16, 0x40); apu.write8(0xff17, 0xa2);
+      apu.write8(0xff18, 0x40); apu.write8(0xff19, 0x85);
+      apu.write8(0xff30, 0x12); apu.write8(0xff31, 0x34);
+      apu.write8(0xff1a, 0x80); apu.write8(0xff1c, 0x20);
+      apu.write8(0xff1d, 0x20); apu.write8(0xff1e, 0x86);
+      apu.write8(0xff20, 0x20); apu.write8(0xff21, 0xf2);
+      apu.write8(0xff22, 0x15); apu.write8(0xff23, 0x80);
+    };
+    configure(batched);
+    configure(stepped);
+    batched.tick(8192);
+    for (let cycle = 0; cycle < 8192; cycle += 1) stepped.tick(1);
+    expect(batched.read8(NR52_ADDRESS)).toBe(stepped.read8(NR52_ADDRESS));
+    expect(Array.from(batched.drainSamples())).toEqual(Array.from(stepped.drainSamples()));
+  });
+
   it("clears the wave sample buffer on APU power-on", () => {
     const apu = new DmgApu(fallback(), { sampleRate: 4_194_304 });
     apu.write8(NR52_ADDRESS, 0x80);
