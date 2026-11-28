@@ -40,6 +40,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
 
   private envelopeVolume = 0;
   private envelopeTimer = 0;
+  private envelopeRunning = false;
 
   private sweepShadowFrequency = 0;
   private sweepTimer = 0;
@@ -120,7 +121,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
     if (this.sweepTimer !== 0) return;
 
     this.sweepTimer = this.sweepPeriod() || 8;
-    if (!this.sweepEnabled) return;
+    if (!this.sweepEnabled || this.sweepPeriod() === 0) return;
 
     const next = this.calculateSweepFrequency();
     if (next > MAX_FREQUENCY) {
@@ -140,8 +141,9 @@ export class DmgPulse1 implements MemoryMappedDevice {
 
   /** Clock the volume envelope (frame-sequencer step 7). */
   clockEnvelope(): void {
-    const period = this.envelopePeriod() || 8;
+    if (!this.enabled || !this.envelopeRunning) return;
 
+    const period = this.envelopePeriod() || 8;
     if (this.envelopeTimer > 0) this.envelopeTimer -= 1;
     if (this.envelopeTimer !== 0) return;
 
@@ -149,6 +151,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
     const increasing = (this.nr12 & 0x08) !== 0;
     if (increasing && this.envelopeVolume < 15) this.envelopeVolume += 1;
     else if (!increasing && this.envelopeVolume > 0) this.envelopeVolume -= 1;
+    else this.envelopeRunning = false;
   }
 
   /** Current 4-bit DAC level; zero means silence. */
@@ -185,6 +188,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
 
     this.envelopeVolume = (this.nr12 >>> 4) & 0x0f;
     this.envelopeTimer = this.envelopePeriod() || 8;
+    this.envelopeRunning = true;
 
     this.sweepShadowFrequency = this.frequency;
     this.sweepTimer = this.sweepPeriod() || 8;
