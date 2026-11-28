@@ -85,6 +85,20 @@ describe("DmgPpuScanlineRenderer", () => {
     expect(renderer.framebuffer[0]).toBe(1);
   });
 
+  it("pauses BG FIFO output for each visible sprite fetch slot", () => {
+    const { registers, oam, renderer } = setup();
+    registers.write8(R.LCDC, 0x93);
+    oam.write8(0xfe00, 16);
+    oam.write8(0xfe01, 13);
+    expect(renderer.measureSpriteFetchPenalty(0)).toBe(6);
+    renderer.beginScanline(0, 0);
+    let completedAt = 0;
+    for (let dot = 1; dot <= 200; dot += 1) {
+      if (renderer.stepScanlineDot()) { completedAt = dot; break; }
+    }
+    expect(completedAt).toBe(178);
+  });
+
   it("estimates sprite fetch penalty from X alignment and selected OAM entries", () => {
     const { registers, oam, renderer } = setup();
     registers.write8(R.LCDC, 0x93);
