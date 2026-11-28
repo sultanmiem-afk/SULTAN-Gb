@@ -19,7 +19,7 @@ describe("DMG joypad", () => {
   it("requests joypad interrupt on a visible falling edge", () => {
     const flags = new DmgInterruptFlags();
     const joypad = new DmgJoypad(flags);
-    joypad.write8(0xff00, 0x20);
+    joypad.write8(0xff00, 0x10);
     joypad.setButton("a", true);
     expect(flags.isRequested(InterruptSource.Joypad)).toBe(true);
     flags.clear(InterruptSource.Joypad);
