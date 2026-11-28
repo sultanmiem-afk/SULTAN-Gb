@@ -175,7 +175,8 @@ export class DmgPulse1 implements MemoryMappedDevice {
   private trigger(): void {
     this.enabled = this.isDacEnabled();
     if (this.lengthCounter === 0) this.lengthCounter = 64;
-    this.timer = this.periodInTCycles();
+    // Trigger reloads the upper timer bits but preserves the low two T-cycle phase bits.
+    this.timer = this.periodInTCycles() | (this.timer & 0x03);
     if (!this.hasTriggered) this.firstDutyStepMuted = true;
     this.hasTriggered = true;
 
