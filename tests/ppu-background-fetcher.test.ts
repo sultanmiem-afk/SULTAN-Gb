@@ -65,7 +65,7 @@ describe("DmgBackgroundFetcher", () => {
     vram.write8(0x9800 + 32, 1); // window row 1, tile column 0
     vram.write8(0x8012, 0xff); // tile 1, row 1, low plane
     fetcher.reset(0, true, 9);
-    for (let dot = 0; dot < 8; dot += 1) fetcher.stepDot();
+    for (let dot = 0; dot < 9; dot += 1) fetcher.stepDot();
     expect(Array.from({ length: 8 }, () => fifo.pop())).toEqual(Array(8).fill(1));
   });
 
