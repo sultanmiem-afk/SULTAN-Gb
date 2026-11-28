@@ -122,9 +122,9 @@ export class DmgCpu {
       case 0:
         if (y < 4) { if (this.condition(y)) { this.registers.pc = this.pop16(); return 20; } return 8; }
         if (y === 4) { this.bus.write8(0xff00 + this.fetch8(), this.registers.a); return 12; }
-        if (y === 5) { const value = this.signed(this.fetch8()); this.registers.sp = this.addSignedToSp(value); return 16; }
+        if (y === 5) { const raw = this.fetch8(); const value = this.signed(raw); this.registers.sp = this.addSignedToSp(value, raw); return 16; }
         if (y === 6) { this.registers.a = this.bus.read8(0xff00 + this.fetch8()); return 12; }
-        { const value = this.signed(this.fetch8()); this.registers.hl = this.addSignedToSp(value); return 12; }
+        { const raw = this.fetch8(); const value = this.signed(raw); this.registers.hl = this.addSignedToSp(value, raw); return 12; }
       case 1:
         if (q === 0) { this.setRp2(p, this.pop16()); return 12; }
         if (p === 0) { this.registers.pc = this.pop16(); return 16; }
