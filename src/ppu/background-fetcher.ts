@@ -24,6 +24,7 @@ export class DmgBackgroundFetcher {
   private lowByte = 0;
   private highByte = 0;
   private windowMode = false;
+  private windowLine = 0;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -42,12 +43,16 @@ export class DmgBackgroundFetcher {
   }
 
   /** Start/restart fetching at the tile containing the supplied pixel X. */
-  reset(pixelX = this.registers.read8(R.SCX) & 0xff, window = false): void {
+  reset(pixelX = this.registers.read8(R.SCX) & 0xff, window = false, windowLine = this.registers.read8(R.LY)): void {
     if (!Number.isInteger(pixelX) || pixelX < 0 || pixelX > 255) {
       throw new RangeError(`Invalid fetch X coordinate: ${pixelX}.`);
     }
     this.tileX = pixelX >>> 3;
+    if (!Number.isInteger(windowLine) || windowLine < 0 || windowLine > 255) {
+      throw new RangeError(`Invalid window line coordinate: ${windowLine}.`);
+    }
     this.windowMode = window;
+    this.windowLine = windowLine;
     this.stage = "tile";
     this.stageDots = 0;
     this.tileNumber = 0;
@@ -90,7 +95,7 @@ export class DmgBackgroundFetcher {
   private fetchTileNumber(): void {
     const lcdc = this.registers.read8(R.LCDC);
     const line = this.windowMode
-      ? this.registers.read8(R.LY)
+      ? this.windowLine
       : (this.registers.read8(R.LY) + this.registers.read8(R.SCY)) & 0xff;
     const mapBase = this.windowMode
       ? ((lcdc & 0x40) !== 0 ? TILE_MAP_1 : TILE_MAP_0)
@@ -102,7 +107,7 @@ export class DmgBackgroundFetcher {
   private fetchTileByte(highPlane: boolean): void {
     const lcdc = this.registers.read8(R.LCDC);
     const line = this.windowMode
-      ? this.registers.read8(R.LY)
+      ? this.windowLine
       : (this.registers.read8(R.LY) + this.registers.read8(R.SCY)) & 0xff;
     const row = line & 7;
     const tileAddress = (lcdc & 0x10) !== 0
