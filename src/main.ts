@@ -1,5 +1,6 @@
 import "./style.css";
 import { DmgEmulator } from "./system/emulator";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { JoypadButton } from "./input/joypad";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -333,7 +334,52 @@ input.addEventListener("change", async () => {
 });
 
 
-const folderInput = document.querySelector<HTMLInputElement>("#folder-input")!;
+type NativeGame = { name: string; uri: string; size: number };
+type SafFolderPickerPlugin = {
+  pickFolder(): Promise<{ name: string; uri: string; games: NativeGame[] }>;
+  readGame(options: { uri: string }): Promise<{ base64: string }>;
+};
+const SafFolderPicker = registerPlugin<SafFolderPickerPlugin>("SafFolderPicker");
+async function loadNativeGame(game: NativeGame): Promise<void> {
+  try {
+    libraryStatus.textContent = "جارٍ تحميل " + game.name + "…";
+    const result = await SafFolderPicker.readGame({ uri: game.uri });
+    const binary = atob(result.base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const file = new File([bytes], game.name, { type: "application/octet-stream" });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  } catch (error) {
+    libraryStatus.textContent = "تعذر فتح اللعبة: " + (error instanceof Error ? error.message : String(error));
+  }
+}
+async function showNativeGames(games: NativeGame[], folderName: string): Promise<void> {
+  gameGrid.replaceChildren();
+  document.querySelector("#folder-description")!.textContent = "المجلد: " + folderName + " · اختر لعبة للبدء.";
+  document.querySelector("#library-count")!.textContent = games.length + " GAME(S)";
+  for (const game of games) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "game-card";
+    const title = game.name.replace(/\\.gb$/i, "");
+    const img = document.createElement("img");
+    img.className = "game-cover";
+    img.alt = "غلاف " + title;
+    img.src = libraryCover(title);
+    const name = document.createElement("strong");
+    name.textContent = title;
+    const date = document.createElement("small");
+    date.textContent = releaseLabel(title);
+    card.append(img, name, date);
+    card.addEventListener("click", () => void loadNativeGame(game));
+    gameGrid.append(card);
+  }
+  libraryStatus.textContent = games.length ? "تم الوصول للمجلد. اختر لعبة للبدء." : "المجلد لا يحتوي على ملفات .gb.";
+}
+\nconst folderInput = document.querySelector<HTMLInputElement>("#folder-input")!;
 const libraryView = document.querySelector<HTMLElement>("#library-view")!;
 const workspace = document.querySelector<HTMLElement>("#workspace")!;
 const gameGrid = document.querySelector<HTMLDivElement>("#game-grid")!;
@@ -391,6 +437,17 @@ async function scanFolder(handle: DirHandle): Promise<void> {
   showGames(files,handle.name);
 }
 async function chooseGamesFolder(): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      libraryStatus.textContent = "جارٍ فتح مستكشف ملفات أندرويد…";
+      const selected = await SafFolderPicker.pickFolder();
+      await showNativeGames(selected.games, selected.name);
+      return;
+    } catch (error) {
+      libraryStatus.textContent = "لم يتم اختيار مجلد أو تعذر فتحه: " + (error instanceof Error ? error.message : String(error));
+      return;
+    }
+  }
   const picker=(window as DirPickerWindow).showDirectoryPicker;
   if(picker) {
     try {
