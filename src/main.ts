@@ -6,7 +6,7 @@ const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Application root #app was not found.");
 
 app.innerHTML = `
-  <main class="app-shell">
+  <main class="app-shell" id="app-shell">
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark">360</span>
@@ -59,6 +59,13 @@ app.innerHTML = `
             <button data-button="select" class="pill-button">SELECT</button>
             <button data-button="start" class="pill-button">START</button>
           </div>
+          <div class="play-toolbar" aria-label="Game controls">
+            <button id="pause-button" disabled>PAUSE</button>
+            <button id="reset-button" disabled>RESET</button>
+            <button id="save-button" disabled>SAVE</button>
+            <label for="save-input" class="save-load">LOAD</label>
+            <input id="save-input" type="file" accept=".sav,application/octet-stream" />
+          </div>
         </div>
       </section>
 
@@ -68,15 +75,7 @@ app.innerHTML = `
         <input id="rom-input" type="file" accept=".gb,.gbc,application/octet-stream" />
         <label class="boot-rom-button" for="boot-rom-input" id="boot-rom-label">OPTIONAL DMG BOOT ROM · NONE</label>
         <input id="boot-rom-input" type="file" accept=".bin,application/octet-stream" />
-        <div class="action-row">
-          <button id="pause-button" disabled>PAUSE</button>
-          <button id="reset-button" disabled>RESET</button>
-        </div>
-        <div class="action-row save-row">
-          <button id="save-button" disabled>SAVE DATA</button>
-          <label for="save-input" class="save-load">LOAD SAVE</label>
-          <input id="save-input" type="file" accept=".sav,application/octet-stream" />
-        </div>
+
         <div class="divider"></div>
         <span class="eyebrow">SYSTEM STATUS</span>
         <p class="status" id="status">WAITING FOR CARTRIDGE</p>
@@ -243,7 +242,14 @@ input.addEventListener("change", async () => {
     libraryView.hidden = true;
     workspace.classList.add("playing");
     document.querySelector("#app-shell")!.classList.add("game-mode");
-    try { await (screen.orientation as ScreenOrientation & { lock?: (value:string)=>Promise<void> }).lock?.("landscape"); } catch {}
+    // Orientation locking is most reliable after entering fullscreen on mobile browsers.
+    try {
+      const shell = document.querySelector<HTMLElement>("#app-shell");
+      if (!document.fullscreenElement && shell?.requestFullscreen) await shell.requestFullscreen();
+    } catch { /* fullscreen can be denied; CSS still adapts after manual rotation */ }
+    try {
+      await (screen.orientation as ScreenOrientation & { lock?: (value:string)=>Promise<void> }).lock?.("landscape");
+    } catch { /* some browsers only allow orientation lock in installed/fullscreen apps */ }
     pauseButton.disabled = false;
     resetButton.disabled = false;
     saveButton.disabled = false;
