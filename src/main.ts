@@ -121,6 +121,57 @@ let previousTime = 0;
 let cycleBudget = 0;
 let audioContext: AudioContext | null = null;
 let rtcPreviousTime = 0;
+let activeSaveKey: string | null = null;
+let autosaveFrame = 0;
+let saveDatabasePromise: Promise<IDBDatabase> | null = null;
+
+function openSaveDatabase(): Promise<IDBDatabase> {
+  if (saveDatabasePromise) return saveDatabasePromise;
+  saveDatabasePromise = new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("360boy-saves", 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("saves")) request.result.createObjectStore("saves");
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return saveDatabasePromise;
+}
+
+async function restoreBatterySave(target: DmgEmulator, key: string): Promise<void> {
+  if (!target.cartridge.header.battery) return;
+  try {
+    const db = await openSaveDatabase();
+    const stored = await new Promise<unknown>((resolve, reject) => {
+      const request = db.transaction("saves", "readonly").objectStore("saves").get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    if (stored instanceof Uint8Array) target.cartridge.importSave(stored);
+    else if (stored instanceof ArrayBuffer) target.cartridge.importSave(new Uint8Array(stored));
+  } catch {
+    setStatus("LOCAL SAVE UNAVAILABLE · MANUAL SAVE STILL WORKS");
+  }
+}
+
+async function persistBatterySave(): Promise<void> {
+  const target = machine;
+  const key = activeSaveKey;
+  if (!target || !key || !target.cartridge.header.battery) return;
+  try {
+    const db = await openSaveDatabase();
+    const save = target.cartridge.exportSave();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction("saves", "readwrite");
+      transaction.objectStore("saves").put(save, key);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch {
+    setStatus("AUTO-SAVE FAILED · USE MANUAL SAVE");
+  }
+}
 
 function setStatus(value: string): void { status.textContent = value; }
 function createMachine(rom: Uint8Array): DmgEmulator {
@@ -193,6 +244,10 @@ function frame(time: number): void {
     drawFrame();
     playAudio();
     updateStats();
+    if (machine.cartridge.header.battery && machine.ppu.frame - autosaveFrame >= 120) {
+      autosaveFrame = machine.ppu.frame;
+      void persistBatterySave();
+    }
   } catch (error) {
     running = false;
     pauseButton.textContent = "RESUME";
@@ -231,10 +286,13 @@ input.addEventListener("change", async () => {
   if (!file) return;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
+    void persistBatterySave();
     loadedRom = bytes;
     machine = createMachine(bytes);
     machine.renderer.clear(0);
-    running = true;
+    running = false;
+    activeSaveKey = file.name.toLowerCase() + "|" + machine.cartridge.header.title.toUpperCase();
+    autosaveFrame = machine.ppu.frame;
     previousTime = 0;
     rtcPreviousTime = performance.now();
     cycleBudget = 0;
@@ -250,6 +308,8 @@ input.addEventListener("change", async () => {
     try {
       await (screen.orientation as ScreenOrientation & { lock?: (value:string)=>Promise<void> }).lock?.("landscape");
     } catch { /* some browsers only allow orientation lock in installed/fullscreen apps */ }
+    await restoreBatterySave(machine, activeSaveKey);
+    running = true;
     pauseButton.disabled = false;
     resetButton.disabled = false;
     saveButton.disabled = false;
@@ -352,6 +412,7 @@ try {
 saveButton.addEventListener("click", () => {
   if (!machine) return;
   const saveData = machine.cartridge.exportSave();
+  void persistBatterySave();
   const saveBuffer = new ArrayBuffer(saveData.byteLength);
   new Uint8Array(saveBuffer).set(saveData);
   const blob = new Blob([saveBuffer], { type: "application/octet-stream" });
@@ -368,6 +429,7 @@ saveInput.addEventListener("change", async () => {
   if (!file || !machine) return;
   try {
     machine.cartridge.importSave(new Uint8Array(await file.arrayBuffer()));
+    void persistBatterySave();
     setStatus("CARTRIDGE SAVE LOADED");
   } catch (error) {
     setStatus("SAVE LOAD ERROR: " + (error instanceof Error ? error.message : String(error)));
@@ -387,6 +449,7 @@ resetButton.addEventListener("click", () => {
     const save = machine?.cartridge.exportSave();
     machine = createMachine(loadedRom);
     if (save) machine.cartridge.importSave(save);
+    autosaveFrame = machine.ppu.frame;
     running = true;
     previousTime = 0;
     rtcPreviousTime = performance.now();
@@ -416,6 +479,10 @@ window.addEventListener("keydown", event => {
 window.addEventListener("keyup", event => {
   const button = keyMap[event.key];
   if (button) { event.preventDefault(); setButton(button, false); }
+});
+window.addEventListener("pagehide", () => { void persistBatterySave(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") void persistBatterySave();
 });
 window.addEventListener("blur", () => {
   machine?.joypad.releaseAll();
