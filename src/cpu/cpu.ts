@@ -24,6 +24,7 @@ export class DmgCpu {
   ime = false;
   private imeDelay = 0;
   private cyclesValue = 0;
+  private advancedCycles = 0;
   private haltBug = false;
 
   constructor(private readonly bus: MemoryBus, private readonly options: DmgCpuOptions = {}) {}
@@ -35,9 +36,11 @@ export class DmgCpu {
     this.halted = false; this.stopped = false; this.ime = false; this.imeDelay = 0;
     this.haltBug = false;
     this.cyclesValue = 0;
+    this.advancedCycles = 0;
   }
 
   step(): number {
+    this.advancedCycles = 0;
     const pending = this.pendingInterrupts();
     if (this.stopped) {
       // DMG STOP wakes on the joypad request line, independently of IE.
@@ -94,7 +97,7 @@ export class DmgCpu {
           if (y === 0) return 4;
           if (y === 1) { const a = this.fetch16(); this.write16(a, this.registers.sp); return 20; }
           if (y === 2) {
-            this.fetch8();
+            this.fetch8Raw();
             // STOP resets DIV on DMG before suspending the system clock.
             this.bus.write8(0xff04, 0);
             this.stopped = true;
@@ -107,8 +110,8 @@ export class DmgCpu {
           this.registers.hl = this.alu.addHl(this.getRp(p)); return 8;
         case 2: {
           const address = this.getIndirectAddress(p);
-          if (q === 0) this.bus.write8(address, this.registers.a);
-          else this.registers.a = this.bus.read8(address);
+          if (q === 0) this.writeBus(address, this.registers.a);
+          else this.registers.a = this.readBus(address);
           if (p === 2) this.registers.hl = (this.registers.hl + 1) & 0xffff;
           if (p === 3) this.registers.hl = (this.registers.hl - 1) & 0xffff;
           return 8;
@@ -133,9 +136,9 @@ export class DmgCpu {
     switch (z) {
       case 0:
         if (y < 4) { if (this.condition(y)) { this.registers.pc = this.pop16(); return 20; } return 8; }
-        if (y === 4) { this.bus.write8(0xff00 + this.fetch8(), this.registers.a); return 12; }
+        if (y === 4) { this.writeBus(0xff00 + this.fetch8(), this.registers.a); return 12; }
         if (y === 5) { const raw = this.fetch8(); const value = this.signed(raw); this.registers.sp = this.addSignedToSp(value, raw); return 16; }
-        if (y === 6) { this.registers.a = this.bus.read8(0xff00 + this.fetch8()); return 12; }
+        if (y === 6) { this.registers.a = this.readBus(0xff00 + this.fetch8()); return 12; }
         { const raw = this.fetch8(); const value = this.signed(raw); this.registers.hl = this.addSignedToSp(value, raw); return 12; }
       case 1:
         if (q === 0) { this.setRp2(p, this.pop16()); return 12; }
@@ -145,10 +148,10 @@ export class DmgCpu {
         this.registers.sp = this.registers.hl; return 8;
       case 2:
         if (y < 4) { const target = this.fetch16(); if (this.condition(y)) { this.registers.pc = target; return 16; } return 12; }
-        if (y === 4) { this.bus.write8(0xff00 + this.registers.c, this.registers.a); return 8; }
-        if (y === 5) { const a = this.fetch16(); this.bus.write8(a, this.registers.a); return 16; }
-        if (y === 6) { this.registers.a = this.bus.read8(0xff00 + this.registers.c); return 8; }
-        { const a = this.fetch16(); this.registers.a = this.bus.read8(a); return 16; }
+        if (y === 4) { this.writeBus(0xff00 + this.registers.c, this.registers.a); return 8; }
+        if (y === 5) { const a = this.fetch16(); this.writeBus(a, this.registers.a); return 16; }
+        if (y === 6) { this.registers.a = this.readBus(0xff00 + this.registers.c); return 8; }
+        { const a = this.fetch16(); this.registers.a = this.readBus(a); return 16; }
       case 3:
         if (y === 0) { this.registers.pc = this.fetch16(); return 16; }
         if (y === 1) return this.executeCb(this.fetch8());
@@ -240,9 +243,9 @@ export class DmgCpu {
     }
   }
 
-  private readR(index: number): number { return index === 6 ? this.bus.read8(this.registers.hl) : this.registers[R8[index] as Exclude<typeof R8[number], "hl">]; }
+  private readR(index: number): number { return index === 6 ? this.readBus(this.registers.hl) : this.registers[R8[index] as Exclude<typeof R8[number], "hl">]; }
   private writeR(index: number, value: number): void {
-    if (index === 6) this.bus.write8(this.registers.hl, value);
+    if (index === 6) this.writeBus(this.registers.hl, value);
     else this.registers[R8[index] as Exclude<typeof R8[number], "hl">] = value;
   }
   private getRp(index: number): number { return this.registers[RP[index] as "bc" | "de" | "hl"] ?? this.registers.sp; }
@@ -265,15 +268,33 @@ export class DmgCpu {
       : this.registers.getFlag(CpuFlag.C);
   }
   private fetch8(): number {
-    const value = this.bus.read8(this.registers.pc);
+    const value = this.readBus(this.registers.pc);
     if (this.haltBug) this.haltBug = false;
     else this.registers.pc = (this.registers.pc + 1) & 0xffff;
     return value;
   }
+  private fetch8Raw(): number {
+    const value = this.bus.read8(this.registers.pc);
+    this.registers.pc = (this.registers.pc + 1) & 0xffff;
+    return value;
+  }
+  private readBus(address: number): number {
+    this.advanceMachineCycle();
+    return this.bus.read8(address);
+  }
+  private writeBus(address: number, value: number): void {
+    this.advanceMachineCycle();
+    this.bus.write8(address, value);
+  }
+  private advanceMachineCycle(): void {
+    this.options.advanceHardware?.(4);
+    this.cyclesValue += 4;
+    this.advancedCycles += 4;
+  }
   private fetch16(): number { const low = this.fetch8(); return low | (this.fetch8() << 8); }
-  private write16(address: number, value: number): void { this.bus.write8(address, value & 0xff); this.bus.write8((address + 1) & 0xffff, value >>> 8); }
-  private push16(value: number): void { this.registers.sp = (this.registers.sp - 1) & 0xffff; this.bus.write8(this.registers.sp, value >>> 8); this.registers.sp = (this.registers.sp - 1) & 0xffff; this.bus.write8(this.registers.sp, value & 0xff); }
-  private pop16(): number { const low = this.bus.read8(this.registers.sp); this.registers.sp = (this.registers.sp + 1) & 0xffff; const high = this.bus.read8(this.registers.sp); this.registers.sp = (this.registers.sp + 1) & 0xffff; return low | (high << 8); }
+  private write16(address: number, value: number): void { this.writeBus(address, value & 0xff); this.writeBus((address + 1) & 0xffff, value >>> 8); }
+  private push16(value: number): void { this.registers.sp = (this.registers.sp - 1) & 0xffff; this.writeBus(this.registers.sp, value >>> 8); this.registers.sp = (this.registers.sp - 1) & 0xffff; this.writeBus(this.registers.sp, value & 0xff); }
+  private pop16(): number { const low = this.readBus(this.registers.sp); this.registers.sp = (this.registers.sp + 1) & 0xffff; const high = this.readBus(this.registers.sp); this.registers.sp = (this.registers.sp + 1) & 0xffff; return low | (high << 8); }
   private relativeJump(offset: number): void { this.registers.pc = (this.registers.pc + offset) & 0xffff; }
   private signed(value: number): number { return value < 0x80 ? value : value - 0x100; }
   private addSignedToSp(offset: number, rawOffset: number): number {
@@ -284,11 +305,11 @@ export class DmgCpu {
     return result;
   }
   private finish(cycles: number): number {
-    this.cyclesValue += cycles;
-    // Advance attached hardware in four-T-cycle machine-cycle quanta.
-    for (let remaining = cycles; remaining > 0; remaining -= 4) {
-      this.options.advanceHardware?.(Math.min(4, remaining));
+    const remaining = cycles - this.advancedCycles;
+    if (remaining < 0) {
+      throw new Error("CPU instruction used " + this.advancedCycles + " T-cycles but declares " + cycles + ".");
     }
+    for (let offset = 0; offset < remaining; offset += 4) this.advanceMachineCycle();
     return cycles;
   }
 }
