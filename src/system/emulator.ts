@@ -9,6 +9,7 @@ import { DmgMemoryBus } from "../memory/memory-bus";
 import { DmgOam } from "../memory/oam";
 import { DmgOamDma } from "../memory/dma";
 import { DmgSerialPort } from "../memory/serial";
+import { DmgBootRom, DmgBootRomControl } from "../boot/boot-rom";
 import { DmgDmaCpuBus } from "../memory/dma-cpu-bus";
 import { DmgTimer } from "../memory/timer";
 import { DmgUnusableMemory } from "../memory/unusable";
@@ -35,10 +36,14 @@ export class DmgEmulator {
   readonly ppu: DmgPpuTiming;
   readonly dma: DmgOamDma;
   readonly serial: DmgSerialPort;
+  readonly bootRom: DmgBootRom | undefined;
+  readonly bootRomControl: DmgBootRomControl | undefined;
   readonly memory: DmgMemoryBus;
 
-  constructor(rom: Uint8Array, postBoot = true) {
+  constructor(rom: Uint8Array, postBoot = true, bootRomImage?: Uint8Array) {
     this.cartridge = new DmgCartridge(rom);
+    this.bootRom = bootRomImage ? new DmgBootRom(bootRomImage, this.cartridge) : undefined;
+    this.bootRomControl = this.bootRom ? new DmgBootRomControl(this.bootRom) : undefined;
     this.interrupts = new DmgInterruptFlags();
     this.interruptEnable = new DmgInterruptEnable();
     this.timer = new DmgTimer(this.interrupts);
@@ -51,7 +56,7 @@ export class DmgEmulator {
     this.ppuRegisters = new DmgPpuRegisters();
     this.renderer = new DmgPpuScanlineRenderer(this.ppuRegisters, this.videoRam, this.oam);
     this.ppu = new DmgPpuTiming(this.ppuRegisters, this.interrupts, this.renderer);
-    if (postBoot) {
+    if (postBoot && !this.bootRom) {
       this.ppuRegisters.write8(0xff40, 0x91);
       this.ppuRegisters.write8(0xff41, 0x80);
       this.ppuRegisters.write8(0xff47, 0xfc);
@@ -65,9 +70,10 @@ export class DmgEmulator {
       fallback: { read8: () => 0xff, write8: () => {} },
       timer: this.timer, joypad: this.joypad, ppu: this.ppuRegisters,
       dma: this.dma, serial: this.serial, audio: this.apu,
+      ...(this.bootRomControl ? { bootRomControl: this.bootRomControl } : {}),
     });
     memory = new DmgMemoryBus({
-      cartridge: this.cartridge, videoRam: this.videoRam, workRam: new DmgWorkRam(),
+      cartridge: this.bootRom ?? this.cartridge, videoRam: this.videoRam, workRam: new DmgWorkRam(),
       oam: this.oam, unusable: new DmgUnusableMemory(), io,
       interruptFlags: this.interrupts, highRam: new DmgHighRam(),
       interruptEnable: this.interruptEnable,
@@ -85,7 +91,7 @@ export class DmgEmulator {
         this.ppu.step(tCycles / 4);
       },
     });
-    this.cpu.reset(postBoot);
+    this.cpu.reset(postBoot && !this.bootRom);
   }
 
   stepInstruction(): number { return this.cpu.step(); }
