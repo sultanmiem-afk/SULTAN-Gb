@@ -90,6 +90,44 @@ describe("DmgPpuTiming", () => {
     expect(renderer.backgroundColorIds[0]).toBe(3);
   });
 
+  it("extends Mode 3 when fine SCX scrolling adds FIFO discard work", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const vram = new DmgVideoRam();
+    const oam = new DmgOam();
+    const renderer = new DmgPpuScanlineRenderer(registers, vram, oam);
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+
+    registers.write8(R.LCDC, 0x91);
+    registers.write8(R.SCX, 7);
+    timing.step(252);
+    expect(registers.mode).toBe(3);
+    expect(timing.currentDot).toBe(252);
+    timing.step(1);
+    expect(registers.mode).toBe(0);
+    expect(timing.currentDot).toBe(253);
+  });
+
+  it("keeps the framebuffer unchanged until the Mode 3 transfer completes", () => {
+    const registers = new DmgPpuRegisters();
+    const interrupts = new DmgInterruptFlags();
+    const vram = new DmgVideoRam();
+    const oam = new DmgOam();
+    const renderer = new DmgPpuScanlineRenderer(registers, vram, oam);
+    const timing = new DmgPpuTiming(registers, interrupts, renderer);
+
+    registers.write8(R.LCDC, 0x91);
+    registers.write8(R.BGP, 0xe4);
+    vram.write8(0x9800, 1);
+    vram.write8(0x8010, 0x00);
+    vram.write8(0x8011, 0xff);
+
+    timing.step(251);
+    expect(renderer.backgroundColorIds[0]).toBe(0);
+    timing.step(1);
+    expect(renderer.backgroundColorIds[0]).toBe(2);
+  });
+
   it("requests VBlank exactly when line 144 begins", () => {
     const ppu = createPpu();
     ppu.registers.write8(R.LCDC, 0x80);
