@@ -1,53 +1,54 @@
-# Memory Bus architecture
+# Memory Bus
 
 ## Purpose
 
-The Memory Bus is the single byte-level access point used by the CPU. It
-routes each 16-bit address to the hardware device responsible for that range.
-The address classification itself remains in
+`DmgMemoryBus` is the byte-level access point for the CPU. It decodes a
+16-bit address and forwards the request to the hardware device responsible
+for that region. Address classification remains centralized in
 `src/memory/address-map.ts`.
 
-## Contracts added in this step
+## Implemented contracts
 
-- `MemoryBus`: exposes `read8(address)` and `write8(address, value)`.
-- `MemoryMappedDevice`: device-side byte read/write contract. Devices receive
-  absolute addresses within their assigned range.
-- `MemoryBusMapping`: inclusive address range connected to one device.
-- `MemoryBusDevices`: named device slots for the DMG hardware.
+- `MemoryBus`: CPU-facing `read8(address)` and `write8(address, value)`.
+- `MemoryMappedDevice`: device-side byte read/write interface.
+- `MemoryBusDevices`: the required device connections for a DMG system.
+- `DmgMemoryBus`: validates requests, resolves the target device, and routes
+  reads and writes.
 
-## Routing plan
+## Routing
 
-| Address range | Bus target |
+| Address range | Target |
 | --- | --- |
 | 0000-7FFF | Cartridge / MBC |
-| 8000-9FFF | VRAM device |
+| 8000-9FFF | VRAM |
 | A000-BFFF | Cartridge / MBC RAM window |
-| C000-DFFF | WRAM device |
-| E000-FDFF | WRAM device after echo-address translation |
-| FE00-FE9F | OAM device |
-| FEA0-FEFF | Unusable-area bus behavior (to be specified) |
-| FF00-FF7F | I/O register device |
-| FF80-FFFE | HRAM device |
+| C000-DFFF | WRAM |
+| E000-FDFF | WRAM after echo-address translation |
+| FE00-FE9F | OAM |
+| FEA0-FEFF | Explicit unusable-area device |
+| FF00-FF7F | I/O registers |
+| FF80-FFFE | HRAM |
 | FFFF | Interrupt Enable register |
 
-The cartridge slot owns both cartridge windows because ROM/RAM visibility is
-controlled by the cartridge mapper. Echo RAM is not a separate allocation:
-it aliases WRAM after translating E000-FDFF to C000-DDFF.
+The cartridge device owns both cartridge windows because the mapper controls
+which ROM or external RAM bank is visible. Echo RAM is not a separate memory
+allocation: E000-FDFF is translated to C000-DDFF before reaching the WRAM
+device.
 
-## Rules for the implementation step
+## Validation
 
-1. Validate addresses as integers in the range 0000-FFFF.
-2. Validate write values as bytes in the range 00-FF.
-3. Route reads and writes using the address map and device mappings.
-4. Keep device-specific behavior inside each device, not in the CPU.
-5. Do not invent final behavior for unusable addresses, PPU access blocking,
-   DMA contention, or I/O registers here. Those rules need dedicated hardware
-   implementation and tests.
-6. Keep the bus synchronous for now; timing and machine-cycle scheduling belong
-   to later CPU/PPU integration.
+- Addresses must be integers from 0000 through FFFF.
+- Write values must be integers from 00 through FF.
+- A device read must return an integer from 00 through FF; invalid results
+  raise a `RangeError`.
+- Invalid addresses and write values raise a `RangeError`.
 
-## Scope
+## Hardware behavior intentionally deferred
 
-This step defines interfaces and responsibilities only. It does not yet
-implement a functioning bus, RAM arrays, cartridge mapper, I/O registers,
-DMA, or access timing. No build or automated tests have been run.
+The unusable-area device is explicitly injected, so its read/write policy is
+not guessed by the bus. PPU access blocking, DMA contention, CPU machine-cycle
+timing, I/O register semantics, and cartridge mapper behavior remain the
+responsibility of their respective devices or later integration steps.
+
+The bus is synchronous and currently exposes byte operations only. No 16-bit
+helpers or CPU timing model are included in this step.
