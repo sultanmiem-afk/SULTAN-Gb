@@ -31,6 +31,7 @@ export class DmgBackgroundPixelPipeline {
   private screenX = 0;
   private dotCount = 0;
   private startupDelay = 0;
+  private windowRestartDelay = 0;
 
   constructor(
     private readonly registers: DmgPpuRegisters,
@@ -59,6 +60,7 @@ export class DmgBackgroundPixelPipeline {
     this.screenX = 0;
     this.dotCount = 0;
     this.startupDelay = 5;
+    this.windowRestartDelay = 0;
     this.windowStarted = false;
     const lcdc = this.registers.read8(R.LCDC);
     this.bgEnabled = (lcdc & 0x01) !== 0;
@@ -89,11 +91,16 @@ export class DmgBackgroundPixelPipeline {
       this.fifo.clear();
       this.fetcher.reset(windowSourceX, true, this.windowLine, this.line);
       this.discard = windowSourceX & 7;
+      this.windowRestartDelay = 6;
       this.windowStarted = true;
     }
 
     if (this.startupDelay > 0) {
       this.startupDelay -= 1;
+      return undefined;
+    }
+    if (this.windowRestartDelay > 0) {
+      this.windowRestartDelay -= 1;
       return undefined;
     }
 
