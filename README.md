@@ -39,7 +39,7 @@ A Nintendo Game Boy (DMG) emulator written from scratch in TypeScript.
 - **PPU:** DMG tile maps, BG/window fetcher and FIFO, scanline framebuffer, sprite rendering, palettes, LCD modes, VBlank/STAT interrupts and mode-dependent CPU VRAM/OAM access. Sprite fetch stalls and mid-scanline register effects remain accuracy work.
 - **Timing/input:** DIV/TIMA, joypad matrix, OAM DMA and CPU HRAM-only bus access during DMA; serial shift register with internal clock and interrupt.
 - **Audio:** Four DMG channels, frame sequencer, stereo routing, mixer and sampled output.
-- **Cartridges:** ROM-only, MBC1, MBC3 RTC and MBC5 bank selection; battery RAM/RTC save-data import/export.
+- **Cartridges:** ROM-only, MBC1, MBC2, MBC3 RTC and MBC5 bank selection; battery RAM/RTC save-data import/export.
 - **Browser shell:** ROM file loading, keyboard/touch controls, pause/reset and cartridge save-data import/export.
 
 ## Accuracy status
