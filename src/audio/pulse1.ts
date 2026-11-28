@@ -1,17 +1,18 @@
 import type { MemoryMappedDevice } from "../memory/memory-device";
+import {
+  assertPulseByte,
+  assertPulseCycles,
+  pulseDacEnabled,
+  pulseEnvelopePeriod,
+  pulsePeriodInTCycles,
+  pulseSampleLevel,
+} from "./pulse-channel-common";
 
 export const NR10_ADDRESS = 0xff10;
 export const NR11_ADDRESS = 0xff11;
 export const NR12_ADDRESS = 0xff12;
 export const NR13_ADDRESS = 0xff13;
 export const NR14_ADDRESS = 0xff14;
-
-const DUTY_PATTERNS = [
-  [0, 0, 0, 0, 0, 0, 0, 1],
-  [1, 0, 0, 0, 0, 0, 0, 1],
-  [1, 0, 0, 0, 0, 1, 1, 1],
-  [0, 1, 1, 1, 1, 1, 1, 0],
-] as const;
 
 const MAX_FREQUENCY = 2047;
 
@@ -152,12 +153,14 @@ export class DmgPulse1 implements MemoryMappedDevice {
 
   /** Current 4-bit DAC level; zero means silence. */
   sample(): number {
-    if (!this.enabled || !this.isDacEnabled()) return 0;
-    if (this.firstDutyStepMuted) return 0;
-    const duty = (this.nr11 >>> 6) & 0x03;
-    return DUTY_PATTERNS[duty][this.dutyPosition] === 1
-      ? this.envelopeVolume
-      : 0;
+    return pulseSampleLevel(
+      this.enabled,
+      this.isDacEnabled(),
+      this.firstDutyStepMuted,
+      this.nr11,
+      this.dutyPosition,
+      this.envelopeVolume,
+    );
   }
 
   isEnabled(): boolean {
@@ -206,7 +209,7 @@ export class DmgPulse1 implements MemoryMappedDevice {
   }
 
   private periodInTCycles(): number {
-    return (2048 - this.frequency) * 4;
+    return pulsePeriodInTCycles(this.frequency);
   }
 
   private sweepPeriod(): number {
@@ -218,22 +221,18 @@ export class DmgPulse1 implements MemoryMappedDevice {
   }
 
   private envelopePeriod(): number {
-    return this.nr12 & 0x07;
+    return pulseEnvelopePeriod(this.nr12);
   }
 
   private isDacEnabled(): boolean {
-    return (this.nr12 & 0xf8) !== 0;
+    return pulseDacEnabled(this.nr12);
   }
 
   private assertByte(value: number): void {
-    if (!Number.isInteger(value) || value < 0 || value > 0xff) {
-      throw new RangeError(`Invalid Pulse 1 byte: ${value}. Expected 0x00-0xFF.`);
-    }
+    assertPulseByte(value, 1);
   }
 
   private assertCycles(tCycles: number): void {
-    if (!Number.isInteger(tCycles) || tCycles < 0) {
-      throw new RangeError(`Invalid T-cycle count: ${tCycles}. Expected a non-negative integer.`);
-    }
+    assertPulseCycles(tCycles);
   }
 }
