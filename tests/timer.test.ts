@@ -90,8 +90,9 @@ describe("DMG timer clock", () => {
 
   it("increments TIMA on a falling edge caused by TAC change", () => {
     const { timer } = makeTimer();
-    timer.tick(8); // divider bit 3 is high
-    timer.write8(TAC_ADDRESS, 0x05);
+    timer.write8(TAC_ADDRESS, 0x04); // enabled, divider bit 9
+    timer.tick(512); // bit 9 is high while bit 3 is low
+    timer.write8(TAC_ADDRESS, 0x05); // switch to bit 3: high-to-low transition
     expect(timer.read8(TIMA_ADDRESS)).toBe(1);
   });
 });
